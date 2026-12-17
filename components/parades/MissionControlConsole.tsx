@@ -1009,20 +1009,22 @@ function MissionControlChatPanelWithData({
         <div className="min-h-full rounded-lg border border-slate-700/80 bg-slate-800/55 p-3">
           {filteredMessages.length > 0 ? (
             filteredMessages.map((message, index) => {
-              const senderIdentity =
-                message.entryNumber != null && message.unitName
-                  ? `Float #${message.entryNumber} · ${message.unitName}`
-                  : message.entryNumber != null
-                    ? `Float #${message.entryNumber}`
-                    : message.unitName
-                      ? message.unitName
-                      : message.senderName;
+              const fromMissionControl = message.senderType === "coc";
+              const unitIdentity = message.unitName ||
+                (message.entryNumber != null ? `Float #${message.entryNumber}` : null);
+              const channelLabel = communicationChannels.find(
+                channel => channel.key === message.channel,
+              )?.label ?? "Broadcast";
+              const sender = fromMissionControl ? message.senderName : unitIdentity ?? message.senderName;
+              const recipient = fromMissionControl ? unitIdentity ?? channelLabel : "Mission Control";
 
               return (
                 <div key={message.id} className="py-1.5">
                   <p className="text-sm leading-6 text-slate-200">
                     <span className="text-xs text-slate-400">{message.time}</span>
-                    <span className="mx-2 font-semibold text-white">{senderIdentity}</span>
+                    <span className="mx-2 font-semibold text-white">
+                      {sender} <span aria-hidden="true">→</span><span className="sr-only"> to </span> {recipient}
+                    </span>
                     <span>{`— ${message.body}`}</span>
                   </p>
                   {index < filteredMessages.length - 1 ? (
