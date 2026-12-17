@@ -630,8 +630,6 @@ function MissionControlChatPanelWithData({
   const [messages, setMessages] = useState<MissionControlDbMessage[]>(incomingMessages ?? []);
   const [previousIncomingMessages, setPreviousIncomingMessages] = useState(incomingMessages);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [sendNotice, setSendNotice] = useState<string | null>(null);
-  const [sendBySms, setSendBySms] = useState(true);
   const [recipientScope, setRecipientScope] = useState<MessageRecipientScope>("channel");
   const [messageDraft, setMessageDraft] = useState("");
   const [mentionResultsOpen, setMentionResultsOpen] = useState(false);
@@ -878,7 +876,6 @@ function MissionControlChatPanelWithData({
 
     setIsSending(true);
     setSendError(null);
-    setSendNotice(null);
 
     try {
       const response = await fetch("/api/mission-control/messages", {
@@ -893,7 +890,6 @@ function MissionControlChatPanelWithData({
           messageType: channelMessageType,
           senderName: channelSenderName,
           messageBody,
-          sendSms: sendBySms,
           paradeUnitId: recipientScope === "parade_unit" ? selectedEntryId : null,
         }),
       });
@@ -902,8 +898,6 @@ function MissionControlChatPanelWithData({
         | {
             ok: true;
             message: MissionControlDbMessage;
-            sms: { attempted: number; sent: number; failed: number; skipped: number } | null;
-            warning: string | null;
           }
         | { ok: false; error?: string }
         | null;
@@ -913,13 +907,6 @@ function MissionControlChatPanelWithData({
       }
 
       setMessages((current) => [...current, payload.message]);
-      if (payload.warning) {
-        setSendNotice(payload.warning);
-      } else if (payload.sms) {
-        setSendNotice(
-          `${payload.sms.sent} text${payload.sms.sent === 1 ? "" : "s"} sent.`
-        );
-      }
       form.reset();
       setMessageDraft("");
       setMentionResultsOpen(false);
@@ -1254,16 +1241,6 @@ function MissionControlChatPanelWithData({
               </button>
             </div>
 
-            <label className="mt-1.5 inline-flex items-center gap-2 text-xs text-slate-300">
-              <input
-                type="checkbox"
-                checked={sendBySms}
-                onChange={(event) => setSendBySms(event.target.checked)}
-                disabled={isSending}
-                className="h-3.5 w-3.5"
-              />
-              Also send to opted-in contacts by SMS
-            </label>
           </form>
         ) : null}
 
@@ -1271,9 +1248,6 @@ function MissionControlChatPanelWithData({
           <p className="mt-2 text-xs text-red-300">{sendError}</p>
         ) : null}
 
-        {sendNotice ? (
-          <p className="mt-2 text-xs text-sky-200">{sendNotice}</p>
-        ) : null}
 
         {statusError ? <p className="mt-2 text-xs text-red-300">{statusError}</p> : null}
 

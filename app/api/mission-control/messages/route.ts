@@ -6,10 +6,6 @@ import {
   type MissionControlChannel,
   type MissionControlMessageType,
 } from "@/lib/mission-control/communications";
-import {
-  sendMissionControlSms,
-  type SmsSendSummary,
-} from "@/lib/mission-control/sms";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 type SendMissionControlRequest = {
@@ -19,7 +15,6 @@ type SendMissionControlRequest = {
   messageType?: unknown;
   senderName?: unknown;
   messageBody?: unknown;
-  sendSms?: unknown;
   paradeUnitId?: unknown;
 };
 
@@ -111,7 +106,7 @@ export async function GET(request: Request) {
     )
     .eq("organization_id", organizationId)
     .eq("event_id", eventId)
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: false })
     .limit(200);
 
   if (messagesError) {
@@ -122,7 +117,7 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json(
-    { ok: true, messages: (messages ?? []).map(toUiMessage) },
+    { ok: true, messages: (messages ?? []).reverse().map(toUiMessage) },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
@@ -220,42 +215,7 @@ export async function POST(request: Request) {
       entryNumber: targetUnit?.parade_number ?? null,
     });
 
-    let sms: SmsSendSummary | null = null;
-    let warning: string | null = null;
-
-    if (payload?.sendSms === true) {
-      if (!eventId) {
-        warning = "Message saved, but SMS requires an active parade.";
-      } else {
-        try {
-          sms = await sendMissionControlSms({
-            organizationId,
-            eventId,
-            channel,
-            missionControlMessageId: message.id,
-            body: messageBody,
-            paradeUnitId: targetUnit?.id ?? null,
-          });
-
-          if (sms.attempted === 0) {
-            warning = targetUnit
-              ? `Message saved, but ${targetUnit.name} does not have an opted-in SMS contact.`
-              : "Message saved, but there were no opted-in SMS recipients in this channel.";
-          } else if (sms.failed > 0) {
-            warning = `Message saved. ${sms.sent} text${sms.sent === 1 ? "" : "s"} sent and ${sms.failed} failed.`;
-          }
-        } catch {
-          warning = "Message saved, but SMS delivery failed.";
-        }
-      }
-    }
-
-    return NextResponse.json({
-      ok: true,
-      message: toUiMessage(message),
-      sms,
-      warning,
-    });
+    return NextResponse.json({ ok: true, message: toUiMessage(message) });
   } catch (error) {
     return NextResponse.json(
       { ok: false, error: error instanceof Error ? error.message : "Unable to send message." },

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { sendMissionControlMessage } from "@/lib/mission-control/communications";
-import { sendMissionControlSms } from "@/lib/mission-control/sms";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 type PushOffRequest = {
@@ -11,8 +10,8 @@ type PushOffRequest = {
   entryId?: unknown;
 };
 
-const PUSH_OFF_SMS_BODY =
-  "ParadeOne: Your parade unit has been cleared to push off. Please begin moving now and keep your participant dashboard open.";
+const PUSH_OFF_MESSAGE =
+  "Your parade unit has been cleared to push off. Please begin moving now and keep your participant dashboard open.";
 
 type EntrySnapshot = {
   id: string;
@@ -125,7 +124,6 @@ if (!entry) {
       entryId,
       status: "moving",
       pushedOffAt: typedEntry.pushed_off_at,
-      smsSent: false,
       alreadyPushedOff: true,
       entry: { id: entryId, checkInStatus, pushedOffAt: typedEntry.pushed_off_at },
     });
@@ -163,7 +161,6 @@ if (!entry) {
         entryId,
         status: "moving",
         pushedOffAt: latestEntry.pushed_off_at,
-        smsSent: false,
         alreadyPushedOff: true,
         entry: {
           id: entryId,
@@ -188,39 +185,25 @@ if (!entry) {
   });
 
   let warning: string | undefined;
-  let smsSent = false;
 
-  if (typedEntry.sms_opt_in === true && typedEntry.contact_phone) {
+  {
     try {
-      const message = await sendMissionControlMessage({
+      await sendMissionControlMessage({
         organizationId,
         eventId,
         channel: "parade_units",
         senderType: "coc",
         direction: "outbound",
-        source: "sms",
+        source: "app",
         paradeUnitId: entryId,
         unitName: typedEntry.name,
         entryNumber: typedEntry.parade_number,
-        messageBody: PUSH_OFF_SMS_BODY,
+        messageBody: PUSH_OFF_MESSAGE,
         messageType: "chat",
       });
 
-      const summary = await sendMissionControlSms({
-        organizationId,
-        eventId,
-        channel: "parade_units",
-        missionControlMessageId: message.id,
-        body: PUSH_OFF_SMS_BODY,
-        paradeUnitId: entryId,
-      });
-
-      smsSent = summary.sent > 0;
-      if (summary.failed > 0 || summary.attempted === 0) {
-        warning = "Unit pushed off, but SMS failed.";
-      }
     } catch {
-      warning = "Unit pushed off, but SMS failed.";
+      warning = "Unit pushed off, but the chat notification failed.";
     }
   }
 
@@ -229,7 +212,6 @@ if (!entry) {
     entryId,
     status: "moving",
     pushedOffAt,
-    smsSent,
     warning,
     entry: {
       id: updatedEntry.id,

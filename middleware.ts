@@ -41,7 +41,7 @@ function isPublicPath(pathname: string) {
     return true;
   }
 
-  if (pathname.startsWith("/api/sms/")) {
+  if (pathname === "/api/participant/chat") {
     return true;
   }
 

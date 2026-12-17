@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { requireAccessibleEventContext } from "@/lib/organizations/access";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { assignStagingSpot, deleteEntry } from "./actions";
+import { EmailParticipantButton } from "./EmailParticipantButton";
 import { formatVehicleType } from "@/lib/entries/vehicleTypes";
 
 type EntryDetailPageProps = {
@@ -113,15 +114,11 @@ export default async function EntryDetailPage({ params }: EntryDetailPageProps) 
 
         <Card title="Participant View">
           <p>
-            Share this page with the entry contact so they can see their parade
-            number, staging spot, announcer script, and check-in link.
+            Email the entry contact their private link for staging, check-in,
+            and chat with Parade Control.
           </p>
 
-          <div className="mt-5">
-            <Link href={`/participant/${entry.id}`}>
-              <Button variant="secondary">Open Participant View</Button>
-            </Link>
-          </div>
+          <EmailParticipantButton eventId={eventId} entryId={entryId} disabled={!entry.contact_email?.trim()} />
         </Card>
 
         <Card title="GPS Self Check-In">
