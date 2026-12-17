@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { createOrReuseParticipantToken } from "@/lib/participantToken";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -6,6 +7,8 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 export default async function ParticipantTestPage() {
+  if (process.env.NODE_ENV !== "development") notFound();
+
   const supabase = createAdminSupabaseClient();
 
   if (!supabase) {

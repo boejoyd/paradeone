@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { supabase } from "@/lib/supabase";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getParticipantTokenPayload } from "@/lib/participantToken";
 import { getParticipantPushOffEstimateByToken } from "@/lib/participantPushOffEstimate";
 import { ParticipantChat } from "./ParticipantChat";
@@ -35,11 +35,14 @@ export default async function ParticipantPage({ params, searchParams }: Particip
   const token = decodeURIComponent(entryId);
   const payload = await getParticipantTokenPayload(token);
   if (!payload) notFound();
+  const supabase = createAdminSupabaseClient();
+  if (!supabase) throw new Error("Participant access is temporarily unavailable.");
 
   const { data: entry, error } = await supabase
     .from("entries")
     .select("id, name, event_id, parade_number, check_in_status, route_state, route_completed_at, staging_spots(spot_code, section, street_name, latitude, longitude, geofence_radius_feet)")
     .eq("id", payload.entryId)
+    .eq("event_id", payload.eventId)
     .single();
   if (error || !entry || entry.event_id !== payload.eventId) notFound();
 
@@ -49,7 +52,7 @@ export default async function ParticipantPage({ params, searchParams }: Particip
     getParticipantPushOffEstimateByToken(token),
     supabase.from("check_ins").select("created_at").eq("entry_id", payload.entryId).not("latitude", "is", null).not("longitude", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  if (!event || event.organization_id !== payload.organizationId || !organization || !pushOffEstimate) notFound();
+  if (!event || event.organization_id !== payload.organizationId || !organization) notFound();
 
   const spot = Array.isArray(entry.staging_spots) ? entry.staging_spots[0] : entry.staging_spots;
   const stagingLatitude = typeof spot?.latitude === "number" ? spot.latitude : null;
@@ -78,7 +81,14 @@ export default async function ParticipantPage({ params, searchParams }: Particip
         token={token}
         initialRouteState={entry.route_state}
         initialRouteCompletedAt={entry.route_completed_at}
-        initialEstimate={pushOffEstimate}
+        initialEstimate={pushOffEstimate ?? {
+          state: "unavailable",
+          unitsAhead: null,
+          estimatedMinutes: null,
+          releasePaceSeconds: 90,
+          usingFallbackPace: true,
+          message: "Push-off estimate is temporarily unavailable.",
+        }}
         stagingLatitude={stagingLatitude}
         stagingLongitude={stagingLongitude}
         geofenceRadiusFeet={geofenceRadiusFeet}
