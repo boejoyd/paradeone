@@ -10,10 +10,8 @@ function isParticipantMessage(message: Message) {
 }
 
 export function ParticipantChat({ token }: { token: string }) {
-  const panel = useRef<HTMLDetailsElement>(null);
   const previousMessages = useRef<{ token: string; ids: Set<string> } | null>(null);
   const [unread, setUnread] = useState(false);
-  const [flashId, setFlashId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [loadingError, setLoadingError] = useState("");
@@ -36,13 +34,10 @@ export function ParticipantChat({ token }: { token: string }) {
         if (controller.signal.aborted) return;
         const previous = previousMessages.current;
         if (previous?.token === token) {
-          const newest = [...data.messages].reverse().find(
+          const hasNewMessage = data.messages.some(
             message => !isParticipantMessage(message) && !previous.ids.has(message.id),
           );
-          if (newest) {
-            setFlashId(newest.id);
-            if (!panel.current?.open) setUnread(true);
-          }
+          if (hasNewMessage) setUnread(true);
         }
         previousMessages.current = { token, ids: new Set(data.messages.map(message => message.id)) };
         setMessages(data.messages);
@@ -59,12 +54,6 @@ export function ParticipantChat({ token }: { token: string }) {
       window.clearTimeout(timer);
     };
   }, [sending, token]);
-
-  useEffect(() => {
-    if (!flashId) return;
-    const timeout = window.setTimeout(() => setFlashId(null), 2500);
-    return () => window.clearTimeout(timeout);
-  }, [flashId]);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,16 +78,13 @@ export function ParticipantChat({ token }: { token: string }) {
   }
 
   return (
-    <details ref={panel} className="rounded-2xl border border-slate-700 bg-slate-900 p-4"
-      onToggle={event => {
-        if (event.currentTarget.open) setUnread(false);
-      }}>
-      <summary className="cursor-pointer font-semibold">
-        <span key={flashId ?? "chat"} className={flashId ? "rounded bg-amber-300 px-1 text-slate-950 motion-safe:animate-[pulse_1s_ease-in-out_2]" : undefined}>
+    <details className="rounded-2xl border border-slate-700 bg-slate-900 p-4">
+      <summary className="cursor-pointer font-semibold" onClick={() => setUnread(false)}>
+        <span className={unread ? "rounded bg-amber-300 px-1 text-slate-950 motion-safe:animate-pulse" : undefined}>
           Chat with Parade Control
         </span>
         <span role="status" className="ml-2 text-sm text-amber-300">
-          {(unread || flashId) && "New message"}
+          {unread && "New message"}
         </span>
       </summary>
       <div role="log" aria-label="Parade messages" className="my-3 max-h-56 space-y-2 overflow-y-auto text-sm">
