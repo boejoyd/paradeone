@@ -1,5 +1,5 @@
 import { getParticipantTokenPayload } from "@/lib/participantToken";
-import { supabase } from "@/lib/supabase";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 const FALLBACK_RELEASE_INTERVAL_SECONDS = 90;
 const MAX_VALID_GAP_SECONDS = 10 * 60;
@@ -79,12 +79,24 @@ export async function getParticipantPushOffEstimateByToken(
     return null;
   }
 
+  const supabase = createAdminSupabaseClient();
+  if (!supabase) return null;
+
+  const { data: event } = await supabase
+    .from("events")
+    .select("id")
+    .eq("id", payload.eventId)
+    .eq("organization_id", payload.organizationId)
+    .maybeSingle();
+  if (!event) return null;
+
   const { data: currentEntry, error: currentEntryError } = await supabase
     .from("entries")
     .select(
       "id, event_id, parade_number, lineup_position, check_in_status, checked_in_at, pushed_off_at"
     )
     .eq("id", payload.entryId)
+    .eq("event_id", payload.eventId)
     .single();
 
   if (currentEntryError || !currentEntry || currentEntry.event_id !== payload.eventId) {
