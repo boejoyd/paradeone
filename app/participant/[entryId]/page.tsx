@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { getParticipantTokenPayload } from "@/lib/participantToken";
 import { getParticipantPushOffEstimateByToken } from "@/lib/participantPushOffEstimate";
+import { ParticipantChat } from "./ParticipantChat";
 import { ParticipantExperience } from "./ParticipantExperience";
 
 type ParticipantPageProps = {
@@ -72,6 +73,7 @@ export default async function ParticipantPage({ params, searchParams }: Particip
           <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${statusBadgeClass(entry.check_in_status)}`}>{statusLabel(entry.check_in_status)}</span>
         </div>
       </header>
+      <ParticipantChat token={token} />
       <ParticipantExperience
         token={token}
         initialRouteState={entry.route_state}

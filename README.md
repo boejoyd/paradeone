@@ -24,7 +24,7 @@ Our guiding principle is: **Function first, then fashion.**
 - **Participant GPS and check-in** — Participant access links, location sharing, geofence-aware check-in, and push-off estimates.
 - **Mission Control** — Live map, unit status, operational queue, push-off controls, and command-room views.
 - **Communications** — Mission Control channels, participant messaging, and sender identity foundations.
-- **SMS/privacy foundations** — SMS consent, inbound-message handling, terms, privacy pages, and participant-access safeguards.
+- **Participant email and chat** — Staff can email a private participant link from Entry Detail. Participants can use that page to chat with Mission Control.
 
 ## Local setup
 
@@ -62,18 +62,15 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 NEXT_PUBLIC_MAPBOX_TOKEN=
 SUPABASE_SERVICE_ROLE_KEY=
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_WEBHOOK_BASE_URL=
-# Set one sender:
-TWILIO_MESSAGING_SERVICE_SID=
-# TWILIO_FROM_PHONE=
+RESEND_API_KEY=
+PARTICIPANT_EMAIL_FROM=
+PARADEONE_PUBLIC_URL=
 ```
 
 Set the same names in the Vercel project environment for deployed builds. The `NEXT_PUBLIC_` variables are exposed to browser code, so they must never contain privileged Supabase service-role credentials or other secrets.
 
-See [docs/twilio-sms-setup.md](docs/twilio-sms-setup.md) for the production
-Twilio webhook, sender, consent, and smoke-test setup.
+For participant invitations, use a sender on a verified Resend domain and set
+`PARADEONE_PUBLIC_URL` to the public HTTPS origin of the deployed app.
 
 ## Project structure
 
