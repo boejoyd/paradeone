@@ -1,21 +1,34 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState } from "react";
+import Link from "next/link";
 import SignatureCanvas from "react-signature-canvas";
-import { VEHICLE_TYPE_OPTIONS, formatVehicleType } from "@/lib/entries/vehicleTypes";
-import { PRIDE_WAIVER_TEXT, downloadDemoWaiverPdf, type DemoWaiverPdfPayload } from "./prideWaiverPdf";
+import {
+  PRIDE_WAIVER_TEXT,
+  downloadDemoWaiverPdf,
+  type DemoWaiverPdfPayload,
+} from "./prideWaiverPdf";
 
-const ENTRY_CATEGORIES = [
-  { value: "float", label: "Illuminated Float / Trailer" },
-  { value: "walking_group", label: "Walking Contingent / Community Group" },
-  { value: "marching_band", label: "Marching Band / Drumline" },
-  { value: "vehicle", label: "Decorated Vehicle / Car or Motorcycle Club" },
-  { value: "civic_emergency", label: "Civic / Emergency Vehicle (e.g. Fire Truck)" },
-  { value: "other", label: "Other Entry" },
-] as const;
+const WAIVER_VERSION = "v2027.1-draft";
+
+type SubmittedDemoRecord = DemoWaiverPdfPayload & {
+  vehicleType: string;
+  hasNightLighting: boolean;
+  demoToken: string;
+};
 
 const NON_MOTORIZED_VEHICLES = new Set(["walking_group", "bicycle"]);
+
+const ALLOWED_COI_TYPES = new Set([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+]);
+const MAX_COI_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const INPUT_CLASS =
+  "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#002040] placeholder:text-slate-400 shadow-xs transition focus:border-[#0060f0] focus:ring-2 focus:ring-[#0060f0]/15 focus:outline-none";
 
 function formatUsPhone(raw: string): string {
   const digits = raw.replace(/\D/g, "").slice(0, 10);
@@ -30,14 +43,6 @@ function isTenDigitPhone(raw: string): boolean {
   return /^[2-9]\d{2}[2-9]\d{6}$/.test(digits);
 }
 
-const ALLOWED_COI_TYPES = new Set([
-  "application/pdf",
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-]);
-const MAX_COI_BYTES = 10 * 1024 * 1024; // 10 MB
-
 function isValidEmail(raw: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.trim());
 }
@@ -45,14 +50,14 @@ function isValidEmail(raw: string): boolean {
 export default function RegistrationDemoClient() {
   const signatureRef = useRef<SignatureCanvas | null>(null);
 
-  // Section 1: Entry & Operations Specs
+  // Section 1: Entry, Vehicle & Operations Specs
   const [entryName, setEntryName] = useState("");
-  const [entryCategory, setEntryCategory] = useState("float");
+  const [entryCategory, setEntryCategory] = useState("");
   const [vehicleType, setVehicleType] = useState("");
-  const [lengthFeet, setLengthFeet] = useState("40");
-  const [heightFeet, setHeightFeet] = useState("12.5");
+  const [lengthFeet, setLengthFeet] = useState("");
+  const [heightFeet, setHeightFeet] = useState("");
   const [widthFeet, setWidthFeet] = useState("8.5");
-  const [participantCount, setParticipantCount] = useState("25");
+  const [participantCount, setParticipantCount] = useState("");
   const [hasLoudMusic, setHasLoudMusic] = useState(false);
   const [hasGenerator, setHasGenerator] = useState(false);
   const [hasNightLighting, setHasNightLighting] = useState(false);
@@ -64,7 +69,7 @@ export default function RegistrationDemoClient() {
   const [primaryName, setPrimaryName] = useState("");
   const [primaryEmail, setPrimaryEmail] = useState("");
   const [primaryPhone, setPrimaryPhone] = useState("");
-  const [sameAsPrimary, setSameAsPrimary] = useState(true);
+  const [sameAsPrimary, setSameAsPrimary] = useState(false);
   const [commsName, setCommsName] = useState("");
   const [commsPhone, setCommsPhone] = useState("");
   const [smsConsent, setSmsConsent] = useState(false);
@@ -85,9 +90,9 @@ export default function RegistrationDemoClient() {
 
   // Form errors & submitted state
   const [errors, setErrors] = useState<string[]>([]);
-  const [submitted, setSubmitted] = useState<DemoWaiverPdfPayload | null>(null);
+  const [submitted, setSubmitted] = useState<SubmittedDemoRecord | null>(null);
 
-  // Post-Registration Readiness Checklist interactive demo state (Day-Of Phone swap + 10DLC reset!)
+  // Post-Registration Readiness Checklist interactive demo state (Day-Of Phone swap + 10DLC reset)
   const [liveCommsName, setLiveCommsName] = useState("");
   const [liveCommsPhone, setLiveCommsPhone] = useState("");
   const [liveSmsOptIn, setLiveSmsOptIn] = useState(false);
@@ -173,23 +178,23 @@ export default function RegistrationDemoClient() {
     setHasLoudMusic(true);
     setHasGenerator(true);
     setHasNightLighting(true);
-    setHasMinors(true);
-    setMinorsSupervisionAck(true);
-    setEntryNotes("Neon LED arch float with 20 walking dancers behind flatbed.");
-    setPrimaryName("Jordan Morales");
-    setPrimaryEmail("jordan@pridecentersa.example");
+    setHasMinors(false);
+    setMinorsSupervisionAck(false);
+    setEntryNotes("Tow truck + 30ft decorated flatbed trailer with LED arches and DJ deck.");
+    setPrimaryName("Maria Gonzalez");
+    setPrimaryEmail("events@pridecentersa.example.org");
     setPrimaryPhone("(210) 555-0142");
     setSameAsPrimary(false);
-    setCommsName("Alex Rivera (Front Passenger Spotter)");
+    setCommsName("Jordan Reyes (Float Helper)");
     setCommsPhone("(210) 555-0199");
     setSmsConsent(true);
     setNoThrowingAck(true);
     setSafdExtinguisherAck(true);
     setSafdGeneratorAck(true);
     setTxAutoInsuranceAck(true);
-    setCoiFileName("PrideCenterSA_COI_2027_1M_CitySA.pdf");
+    setCoiError("");
     setUetaConsent(true);
-    setSignerName("Jordan Morales");
+    setSignerName("Maria Gonzalez");
     setAcceptPlatformTerms(true);
     setErrors([]);
   }
@@ -199,125 +204,145 @@ export default function RegistrationDemoClient() {
     setHasSignatureStroke(false);
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function validateForm(): string[] {
     const errs: string[] = [];
 
     if (!entryName.trim()) errs.push("Organization / Entry Name is required.");
-    if (!vehicleType) errs.push("Primary Vehicle / Movement Type is required (used for lineup spacing & Neighbor Card).");
+    if (!entryCategory) errs.push("Please select an Entry Category.");
+    if (!vehicleType) errs.push("Please select a Vehicle Type.");
 
-    const lenNum = Number.parseFloat(lengthFeet);
-    if (!Number.isFinite(lenNum) || lenNum <= 0 || lenNum > 120) {
-      errs.push("Estimated Length must be between 1 and 120 feet.");
+    const len = Number.parseFloat(lengthFeet);
+    if (!Number.isFinite(len) || len <= 0) {
+      errs.push("Total Entry Length (feet) must be greater than 0.");
+    } else if (len > 120) {
+      errs.push("Total Entry Length over 120 ft requires special organizer pre-approval.");
     }
-    if (!Number.isFinite(parsedHeight) || parsedHeight <= 0) {
-      errs.push("Estimated Height (ft) is required.");
-    } else if (parsedHeight > 14) {
-      errs.push("Height exceeds the Texas Transportation Code § 621.207 14-foot legal maximum without a TxDMV oversize permit.");
+
+    const ht = Number.parseFloat(heightFeet);
+    if (!Number.isFinite(ht) || ht <= 0) {
+      errs.push("Total Entry Height (feet) is required.");
+    } else if (ht > 14) {
+      errs.push(
+        "Entry height exceeds the 14.0 ft Texas legal maximum (Tx Transp. Code § 621.207) and cannot be staged on N. Main Ave."
+      );
     }
-    const countNum = Number.parseInt(participantCount, 10);
-    if (!Number.isFinite(countNum) || countNum < 1) {
-      errs.push("Estimated participant / walker count must be at least 1.");
+
+    const ppl = Number.parseInt(participantCount, 10);
+    if (!Number.isFinite(ppl) || ppl <= 0) {
+      errs.push("Estimated Participant Count must be at least 1.");
     }
-    if (!hasNightLighting) {
-      errs.push("Nighttime illumination confirmation is required for the 9:00 PM night parade.");
-    }
+
     if (hasMinors && !minorsSupervisionAck) {
-      errs.push("Please confirm the adult supervision & rider safety rules for minors under 18.");
+      errs.push("Please confirm adult supervision and separate parent/guardian minor waivers.");
     }
 
-    if (!primaryName.trim()) errs.push("Primary Organization Contact name is required.");
+    if (!primaryName.trim()) errs.push("Primary Organization Contact Name is required.");
     if (!isValidEmail(primaryEmail)) errs.push("Please enter a valid Primary Contact email address.");
-    if (!isTenDigitPhone(primaryPhone)) errs.push("Please enter a valid 10-digit Primary Contact phone number.");
+    if (!isTenDigitPhone(primaryPhone)) {
+      errs.push("Please enter a valid 10-digit US Primary Contact phone number.");
+    }
 
     if (!sameAsPrimary) {
-      if (!commsName.trim()) errs.push("Day-Of Float Comms Lead name is required.");
-      if (!isTenDigitPhone(commsPhone)) errs.push("Please enter a valid 10-digit Day-Of Float Comms Lead cell number.");
+      if (!commsName.trim()) errs.push("Day-Of Float Comms Lead Name is required.");
+      if (!isTenDigitPhone(commsPhone)) {
+        errs.push("Please enter a valid 10-digit US Day-Of Float Comms Lead cell number.");
+      }
     }
 
     if (!noThrowingAck) {
-      errs.push("City of San Antonio Chapter 19 no-throwing safety pledge is required.");
+      errs.push("You must acknowledge the City of San Antonio Ch. 19 No-Throwing rule.");
     }
-    if (isMotorized) {
-      if (!safdExtinguisherAck) {
-        errs.push("SAFD Fire Code attestation (2-A:10-B:C extinguisher, flame-retardant decor, exhaust & wiring) is required for motorized entries.");
-      }
-      if (hasGenerator && !safdGeneratorAck) {
-        errs.push("Additional SAFD generator safety attestation (2nd 2-A:10-B:C extinguisher & zero spare fuel cans) is required.");
-      }
-      if (!txAutoInsuranceAck) {
-        errs.push("Licensed driver & Texas Ch. 601 auto/commercial liability insurance attestation is required for motorized entries.");
-      }
+    if (isMotorized && !safdExtinguisherAck) {
+      errs.push("Motorized entries must attest to SAFD fire-extinguisher and flame-retardancy rules.");
+    }
+    if (hasGenerator && !safdGeneratorAck) {
+      errs.push("Entries with a generator must attest to the 2nd SAFD fire extinguisher and safe fueling.");
+    }
+    if (isMotorized && !txAutoInsuranceAck) {
+      errs.push("Motorized entries must attest to Texas Ch. 601 liability insurance and licensed driver.");
     }
 
-    if (!uetaConsent) errs.push("Please consent to sign the liability waiver electronically (Texas UETA).");
-    if (!signerName.trim()) errs.push("Typed full legal name is required for the waiver signature.");
-    if (!signatureRef.current || signatureRef.current.isEmpty()) {
+    if (!uetaConsent) {
+      errs.push("Electronic Signature Consent (Texas UETA Ch. 322) is required.");
+    }
+    if (signerName.trim().length < 3) {
+      errs.push("Please type the Full Legal Name of the authorized signer.");
+    }
+    if (!hasSignatureStroke || !signatureRef.current || signatureRef.current.isEmpty()) {
       errs.push("Please draw your signature in the signature box before submitting.");
     }
-    if (!acceptPlatformTerms) errs.push("Please accept ParadeOne platform Terms & Privacy Policy.");
+    if (!acceptPlatformTerms) {
+      errs.push("Please accept the ParadeOne Platform Terms & Privacy Policy.");
+    }
 
+    return errs;
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const errs = validateForm();
     if (errs.length > 0) {
       setErrors(errs);
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
-    const sigDataUrl = signatureRef.current ? signatureRef.current.toDataURL("image/png") : "";
-    const resolvedCommsName = sameAsPrimary ? primaryName.trim() : commsName.trim();
-    const resolvedCommsPhone = sameAsPrimary ? primaryPhone : commsPhone;
-    const refId = `PO-2027-DEMO-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    const effectiveCommsName = sameAsPrimary ? primaryName.trim() : commsName.trim();
+    const effectiveCommsPhone = sameAsPrimary ? primaryPhone : commsPhone;
+    const signatureDataUrl = signatureRef.current?.toDataURL("image/png") ?? "";
+    const randomToken = `demo_${Math.random().toString(36).slice(2, 10)}`;
 
-    const payload: DemoWaiverPdfPayload = {
-      referenceId: refId,
-      eventName: "Pride Bigger Than Texas Night Parade 2027",
+    const payload: SubmittedDemoRecord = {
+      referenceId: `SAP27-${Math.floor(1000 + Math.random() * 9000)}`,
+      eventName: 'San Antonio "Pride Bigger Than Texas" Night Parade (2027)',
       entryName: entryName.trim(),
-      entryCategory: ENTRY_CATEGORIES.find((c) => c.value === entryCategory)?.label || entryCategory,
-      vehicleLabel: formatVehicleType(vehicleType),
+      entryCategory,
+      vehicleType,
+      vehicleLabel: vehicleType.replace(/_/g, " "),
       lengthFeet,
       heightFeet,
       widthFeet,
       participantCount,
-      hasGenerator,
       hasLoudMusic,
+      hasGenerator,
+      hasNightLighting,
       hasMinors,
       primaryName: primaryName.trim(),
       primaryEmail: primaryEmail.trim(),
       primaryPhone,
-      commsName: resolvedCommsName,
-      commsPhone: resolvedCommsPhone,
+      commsName: effectiveCommsName,
+      commsPhone: effectiveCommsPhone,
       smsOptIn: smsConsent,
       signerName: signerName.trim(),
+      signatureDataUrl,
       signedAtIso: new Date().toISOString(),
-      signatureDataUrl: sigDataUrl,
+      demoToken: randomToken,
     };
 
     setErrors([]);
     setSubmitted(payload);
-    setLiveCommsName(resolvedCommsName);
-    setLiveCommsPhone(resolvedCommsPhone);
+    setLiveCommsName(effectiveCommsName);
+    setLiveCommsPhone(effectiveCommsPhone);
     setLiveSmsOptIn(smsConsent);
     setPhoneChangedNeedsConsent(false);
     setCommsSaveBanner("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function handleLivePhoneChange(nextVal: string) {
-    const formatted = formatUsPhone(nextVal);
+  function handleLivePhoneChange(nextRaw: string) {
+    const formatted = formatUsPhone(nextRaw);
     setLiveCommsPhone(formatted);
     if (submitted && formatted !== submitted.commsPhone) {
-      // Twilio A2P 10DLC compliance: swapping to a NEW phone number MUST reset sms_opt_in to false!
       setLiveSmsOptIn(false);
       setPhoneChangedNeedsConsent(true);
       setCommsSaveBanner("");
     }
   }
 
-  function handleSaveLiveComms(e: React.FormEvent) {
-    e.preventDefault();
+  function handleSaveLiveComms() {
     if (!submitted) return;
     if (!liveCommsName.trim() || !isTenDigitPhone(liveCommsPhone)) {
-      setCommsSaveBanner("Please enter a valid helper name and 10-digit cell number.");
+      setCommsSaveBanner("Enter a valid name and 10-digit US cell number before saving.");
       return;
     }
     setSubmitted({
@@ -329,29 +354,31 @@ export default function RegistrationDemoClient() {
     setPhoneChangedNeedsConsent(false);
     setCommsSaveBanner(
       liveSmsOptIn
-        ? `Saved! Simulated confirmation SMS sent to ${liveCommsPhone}: "ParadeOne [${submitted.referenceId}]: Linked as Float Comms Lead. Reply STOP to opt out."`
-        : `Saved! Helper updated to ${liveCommsName.trim()} (${liveCommsPhone}) with SMS opted-out (in-app PWA alerts only).`
+        ? "Saved (demo): New Day-Of Comms Lead updated with fresh Twilio 10DLC SMS opt-in."
+        : "Saved (demo): New Day-Of Comms Lead updated. SMS alerts paused until the new number opts in."
     );
   }
 
-  // ================= POST-SUBMISSION CONFIRMATION & READINESS CHECKLIST PREVIEW =================
+  // ================= POST-SUBMISSION INTERACTIVE VIEW =================
   if (submitted) {
     const nocPayloadPreview = {
-      reference_id: submitted.referenceId,
-      status: "submitted",
-      fee_status: "unpaid",
+      demo_reference_id: submitted.referenceId,
       entry_name: submitted.entryName,
-      entry_type: entryCategory,
-      vehicle_type: vehicleType,
-      estimated_length_feet: Number(submitted.lengthFeet),
-      estimated_height_feet: Number(submitted.heightFeet),
-      estimated_width_feet: Number(submitted.widthFeet) || null,
-      estimated_participant_count: Number(submitted.participantCount),
-      has_loud_music_dj: submitted.hasLoudMusic,
-      has_generator: submitted.hasGenerator,
-      has_night_lighting_confirmed: true,
-      has_minors_under_18: submitted.hasMinors,
-      height_clearance_warning: Number(submitted.heightFeet) > 13.5,
+      category: submitted.entryCategory,
+      vehicle_type: submitted.vehicleType,
+      dimensions_ft: {
+        length: Number(submitted.lengthFeet),
+        height: Number(submitted.heightFeet),
+        width: Number(submitted.widthFeet || 8.5),
+        tx_621_207_caution_flag: Number(submitted.heightFeet) > 13.5,
+      },
+      participant_count: Number(submitted.participantCount),
+      ops_flags: {
+        loud_music_pa: submitted.hasLoudMusic,
+        onboard_generator: submitted.hasGenerator,
+        night_lighting_confirmed: submitted.hasNightLighting,
+        minors_present: submitted.hasMinors,
+      },
       primary_contact: {
         name: submitted.primaryName,
         email: submitted.primaryEmail,
@@ -377,167 +404,221 @@ export default function RegistrationDemoClient() {
 
     return (
       <div className="space-y-6">
-        <div className="rounded-2xl border border-emerald-600/60 bg-emerald-950/35 p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        {/* Success Banner */}
+        <section className="overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-sm">
+          <div
+            className="h-1.5 w-full"
+            style={{
+              background:
+                "linear-gradient(90deg, #009040 0%, #0060f0 55%, #6000f0 100%)",
+            }}
+          />
+          <div className="p-6 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200">
+                  ✓ Demo Registration Complete
+                </span>
+                <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight text-[#002040]">
+                  {submitted.entryName}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Reference{" "}
+                  <strong className="font-mono text-[#002040]">{submitted.referenceId}</strong>{" "}
+                  • Signed by <strong className="text-[#002040]">{submitted.signerName}</strong>{" "}
+                  under {WAIVER_VERSION}.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => downloadDemoWaiverPdf(submitted)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#002040] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#003366]"
+              >
+                Download Signed Waiver PDF
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Simulated Resend Email Receipt */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                Demo Submission Complete (No Database Write)
-              </p>
-              <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl">
-                Registration Received — {submitted.referenceId}
-              </h1>
-              <p className="mt-2 text-sm text-slate-200">
-                Thank you, <strong>{submitted.primaryName}</strong>! Your entry for{" "}
-                <strong>{submitted.entryName}</strong> has been validated with all City of San Antonio,
-                SAFD fire-safety, and Texas Fair Notice e-signature records.
+              <h3 className="text-sm font-bold text-[#002040]">
+                Simulated Confirmation Email (Resend)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Preview of the automated receipt &amp; magic Parade Pass link sent to the Primary Contact
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => downloadDemoWaiverPdf(submitted)}
-              className="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow hover:bg-emerald-400"
-            >
-              Download Signed Waiver PDF
-            </button>
-          </div>
-        </div>
-
-        {/* Simulated Instant Resend Confirmation Email */}
-        <div className="rounded-2xl border border-slate-700 bg-slate-900 p-5">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-sky-300">
-              Preview: Instant Resend Confirmation Email (Sent Automatically on Submit)
-            </h2>
-            <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
-              To: {submitted.primaryEmail}
+            <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+              Preview Only • Not Sent
             </span>
           </div>
-          <div className="mt-3 space-y-2 text-sm text-slate-300">
-            <p>
-              <strong>Subject:</strong> Pride San Antonio 2027 Registration Received ({submitted.referenceId}) + Signed Waiver PDF
-            </p>
-            <p>
-              Hi {submitted.primaryName}, we received <strong>{submitted.entryName}</strong>. Your
-              signed Texas Liability Waiver PDF is attached for your records (Texas UETA compliant).
-              Use your private Parade Pass link below anytime to check readiness, upload insurance,
-              or update your Day-Of Float Comms Lead before June:
-            </p>
-            <p className="rounded-lg bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300">
-              https://www.paradeone.com/participant/demo_pat_{submitted.referenceId.slice(-5).toLowerCase()}
-            </p>
-          </div>
-        </div>
-
-        {/* Interactive Post-Registration Self-Service Readiness Checklist (/participant/<token>) */}
-        <div className="rounded-2xl border border-indigo-500/40 bg-slate-900 p-6">
-          <p className="text-xs font-bold uppercase tracking-wider text-indigo-300">
-            Preview: Post-Registration Self-Service Readiness Checklist (/participant/&lt;token&gt;)
-          </p>
-          <h2 className="mt-1 text-xl font-bold text-white">
-            How Organizations Self-Manage Before Parade Week (Zero Emails to Joe)
-          </h2>
-
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-            <div className="flex items-center justify-between rounded-xl border border-emerald-700/50 bg-emerald-950/30 px-3.5 py-2.5 text-sm">
-              <span>1. Registration &amp; Specs</span>
-              <span className="font-bold text-emerald-300">Complete ✓</span>
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-emerald-700/50 bg-emerald-950/30 px-3.5 py-2.5 text-sm">
-              <span>2. Texas Pride Liability Waiver</span>
-              <span className="font-bold text-emerald-300">Signed PDF ✓</span>
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-amber-700/50 bg-amber-950/30 px-3.5 py-2.5 text-sm">
-              <span>3. Entry Fee Status</span>
-              <span className="font-bold text-amber-300">Unpaid (Organizer Updates)</span>
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm">
-              <span>4. COI / Auto Insurance</span>
-              <span className={coiFileName ? "font-bold text-emerald-300" : "font-bold text-amber-300"}>
-                {coiFileName ? "Attached ✓" : "Upload Optional / Pending"}
-              </span>
+          <div className="p-6 text-sm text-slate-700">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs leading-relaxed">
+              <p>
+                <strong className="text-[#002040]">To:</strong> {submitted.primaryEmail}
+              </p>
+              <p className="mt-0.5">
+                <strong className="text-[#002040]">Subject:</strong> You&apos;re Registered! Your San
+                Antonio Pride 2027 Parade Pass &amp; Signed Waiver ({submitted.referenceId})
+              </p>
+              <hr className="my-3 border-slate-200" />
+              <p>Hi {submitted.primaryName},</p>
+              <p className="mt-2">
+                Thank you for registering <strong>{submitted.entryName}</strong>! Your signed Texas
+                Parade Liability Waiver PDF is attached. Bookmark your private{" "}
+                <strong>Parade Pass Readiness Link</strong> below — you&apos;ll use it to verify
+                your staging division, update your Day-Of Float Comms Lead if needed, and check in
+                via GPS on parade night:
+              </p>
+              <p className="mt-2.5 break-all rounded-lg border border-[#0060f0]/20 bg-[#0060f0]/5 px-3 py-2 font-mono text-xs font-semibold text-[#0060f0]">
+                https://www.paradeone.com/participant/{submitted.demoToken}
+              </p>
             </div>
           </div>
+        </section>
 
-          {/* Interactive Test of Two-Contact Split + Twilio 10DLC Reset */}
-          <form onSubmit={handleSaveLiveComms} className="mt-5 rounded-xl border border-slate-700 bg-slate-950 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-white">
-                Try It: Swap Day-Of Float Comms Lead (Tests Twilio 10DLC Consent Reset!)
+        {/* Interactive Post-Registration Readiness Checklist & Live Day-Of Phone Swap */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#002040]">
+                Interactive Preview: Parade Pass Readiness Checklist
               </h3>
-              <span className="text-[11px] text-slate-400">
-                Primary Org Contact ({submitted.primaryEmail}) stays locked
-              </span>
+              <p className="text-xs text-slate-500">
+                What the float&apos;s private <code className="font-mono">/participant/&lt;token&gt;</code>{" "}
+                page looks like before parade night
+              </p>
             </div>
+            <span className="rounded-full bg-[#6000f0]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#6000f0]">
+              Interactive Sandbox
+            </span>
+          </div>
 
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs text-slate-300">
-                Day-Of Helper Name
-                <input
-                  type="text"
-                  value={liveCommsName}
-                  onChange={(e) => setLiveCommsName(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
-                />
-              </label>
-              <label className="block text-xs text-slate-300">
-                Day-Of Helper Cell # (try editing this number!)
-                <input
-                  type="tel"
-                  value={liveCommsPhone}
-                  onChange={(e) => handleLivePhoneChange(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
-                />
-              </label>
-            </div>
-
-            {phoneChangedNeedsConsent && (
-              <div className="mt-3 rounded-lg border border-amber-500/50 bg-amber-950/40 px-3 py-2 text-xs text-amber-200">
-                <strong>Twilio 10DLC Compliance Triggered:</strong> Because the phone number changed,
-                SMS opt-in automatically reset to <code>unchecked</code> until this new helper consents below.
+          <div className="space-y-5 p-6">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-xs">
+                <span className="font-medium text-slate-700">Texas Liability Waiver</span>
+                <span className="font-bold text-emerald-700">Signed ✓</span>
               </div>
-            )}
-
-            <label className="mt-3 flex items-start gap-2.5 text-xs text-slate-300">
-              <input
-                type="checkbox"
-                checked={liveSmsOptIn}
-                onChange={(e) => setLiveSmsOptIn(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-600"
-              />
-              <span>
-                Opt this Day-Of Float Comms Lead into ParadeOne operational SMS alerts (optional;
-                msg &amp; data rates may apply; reply STOP to opt out).
-              </span>
-            </label>
-
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <button
-                type="submit"
-                className="rounded-lg bg-sky-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-sky-400"
-              >
-                Save Day-Of Comms Lead
-              </button>
-              {commsSaveBanner && <span className="text-xs text-emerald-300">{commsSaveBanner}</span>}
+              <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-xs">
+                <span className="font-medium text-slate-700">City &amp; SAFD Attestations</span>
+                <span className="font-bold text-emerald-700">Complete ✓</span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
+                <span className="font-medium text-slate-700">Certificate of Insurance (COI)</span>
+                <span
+                  className={
+                    coiFileName ? "font-bold text-emerald-700" : "font-bold text-amber-700"
+                  }
+                >
+                  {coiFileName ? "Attached ✓" : "Upload Pending"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
+                <span className="font-medium text-slate-700">SAC Division &amp; Lineup #</span>
+                <span className="font-semibold text-[#0060f0]">Assigned in June</span>
+              </div>
             </div>
-          </form>
-        </div>
 
-        {/* Collapsible NOC Data Payload Preview */}
-        <div className="rounded-2xl border border-slate-700 bg-slate-900 p-5">
+            {/* Live Day-Of Comms Lead Swap Box */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-[#002040]">
+                  Test Day-Of Comms Lead Swap (PWA Self-Service)
+                </p>
+                <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                  Primary Contact Locked to NOC
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-slate-600">
+                Try changing the cell number below — notice how Twilio 10DLC compliance automatically
+                resets SMS opt-in to <strong>OFF</strong> until the new phone number gives fresh
+                consent.
+              </p>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="block text-xs font-semibold text-[#002040]">
+                  Day-Of Float Comms Lead Name
+                  <input
+                    type="text"
+                    value={liveCommsName}
+                    onChange={(e) => setLiveCommsName(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-[#002040]">
+                  Day-Of Float Comms Lead Cell
+                  <input
+                    type="tel"
+                    value={liveCommsPhone}
+                    onChange={(e) => handleLivePhoneChange(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </label>
+              </div>
+
+              {phoneChangedNeedsConsent && (
+                <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                  <strong>10DLC Safety Reset:</strong> Because the Day-Of cell number changed, SMS
+                  opt-in was automatically cleared. Check the box below to record fresh consent for
+                  the new number.
+                </div>
+              )}
+
+              <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={liveSmsOptIn}
+                  onChange={(e) => setLiveSmsOptIn(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded accent-[#0060f0]"
+                />
+                <span>
+                  I authorize ParadeOne to send operational parade-day SMS alerts to{" "}
+                  <strong>{liveCommsPhone || "this number"}</strong> (Msg &amp; data rates may
+                  apply; reply STOP to opt out).
+                </span>
+              </label>
+
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSaveLiveComms}
+                  className="rounded-lg bg-[#0060f0] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#0050cc]"
+                >
+                  Save Day-Of Comms Lead (Demo)
+                </button>
+                {commsSaveBanner && (
+                  <span className="text-xs font-semibold text-emerald-700">{commsSaveBanner}</span>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Collapsible NOC JSON Data Payload */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <button
             type="button"
             onClick={() => setShowJsonPayload((prev) => !prev)}
-            className="flex w-full items-center justify-between text-left text-sm font-bold text-slate-200"
+            className="flex w-full items-center justify-between px-6 py-4 text-left text-sm font-bold text-[#002040] transition hover:bg-slate-50"
           >
-            <span>Inspect NOC / Database Payload Generated by This Form</span>
-            <span className="text-xs text-sky-400">{showJsonPayload ? "Hide JSON ▲" : "Show JSON ▼"}</span>
+            <span>Inspect NOC &amp; Supabase Data Payload (Developer / Joe View)</span>
+            <span className="text-xs font-semibold text-[#0060f0]">
+              {showJsonPayload ? "Hide JSON ▲" : "Show JSON ▼"}
+            </span>
           </button>
           {showJsonPayload && (
-            <pre className="mt-3 overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-emerald-300">
-              {JSON.stringify(nocPayloadPreview, null, 2)}
-            </pre>
+            <div className="border-t border-slate-100 bg-slate-950 p-5">
+              <pre className="overflow-x-auto text-xs leading-relaxed text-sky-200">
+                {JSON.stringify(nocPayloadPreview, null, 2)}
+              </pre>
+            </div>
           )}
-        </div>
+        </section>
 
         <div className="flex justify-end">
           <button
@@ -547,7 +628,7 @@ export default function RegistrationDemoClient() {
               setHasSignatureStroke(false);
               setErrors([]);
             }}
-            className="rounded-xl border border-slate-600 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+            className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-[#002040] shadow-xs transition hover:bg-slate-50"
           >
             ← Back to Edit Registration Form
           </button>
@@ -558,60 +639,72 @@ export default function RegistrationDemoClient() {
 
   // ================= MAIN REGISTRATION FORM =================
   return (
-    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-      {/* Intro & Quick-Fill Toolbar */}
-      <div className="rounded-2xl border border-slate-700 bg-slate-900 p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-xl">
-            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Pride Bigger Than Texas — 2027 Entry Registration
-            </h1>
-            <p className="mt-2 text-sm text-slate-300">
-              Takes under 3 minutes. Collects all City of San Antonio (Ch. 19), SAFD Fire Code,
-              Texas height/insurance, and NOC staging details in one pass.
+    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      {/* Executive Progress & Quick-Fill Card */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-[#002040]">Application Progress</p>
+            <p className="text-xs text-slate-500">
+              Complete all 4 sections below — estimated time 4 minutes.
             </p>
           </div>
           <button
             type="button"
             onClick={autoFillSample}
-            className="rounded-xl border border-sky-500/60 bg-sky-500/15 px-3.5 py-2 text-xs font-bold text-sky-200 hover:bg-sky-500/25"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#002040] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#003366]"
           >
-            ⚡ Auto-Fill Sample Float
+            Fill Sample Float Entry
           </button>
         </div>
 
-        {/* Live Step Progress Bar & Interactive Jump Pills */}
+        {/* Pride-Spectrum Progress Bar */}
         <div className="mt-4">
-          <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-400">
-            <span>Registration Readiness</span>
-            <span className={completedSections === 4 ? "text-emerald-300" : "text-sky-300"}>
+          <div className="mb-1.5 flex items-center justify-between text-xs font-semibold">
+            <span className="text-slate-500">Overall Readiness</span>
+            <span className={completedSections === 4 ? "text-emerald-700" : "text-[#0060f0]"}>
               {completedSections} of 4 sections ready ({progressPct}%)
             </span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${progressPct}%`,
+                background:
+                  "linear-gradient(90deg, #f01030 0%, #f09000 35%, #009040 65%, #0060f0 85%, #6000f0 100%)",
+              }}
             />
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-semibold sm:grid-cols-4">
+
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {[
-              { id: "#sec-1", label: "1. Entry & Specs", ready: section1Ready },
-              { id: "#sec-2", label: "2. Contacts & SMS", ready: section2Ready },
-              { id: "#sec-3", label: "3. City & SAFD Safety", ready: section3Ready },
-              { id: "#sec-4", label: "4. Texas Waiver & Sign", ready: section4Ready },
+              { id: "#sec-1", num: "1", label: "Entry & Specs", ready: section1Ready },
+              { id: "#sec-2", num: "2", label: "Contacts & SMS", ready: section2Ready },
+              { id: "#sec-3", num: "3", label: "City & SAFD", ready: section3Ready },
+              { id: "#sec-4", num: "4", label: "Waiver & Sign", ready: section4Ready },
             ].map((step) => (
               <a
                 key={step.id}
                 href={step.id}
-                className={`flex items-center justify-between rounded-lg border px-3 py-2.5 transition ${
+                className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
                   step.ready
-                    ? "border-emerald-500/60 bg-emerald-950/30 text-emerald-200 hover:bg-emerald-950/50"
-                    : "border-slate-700 bg-slate-950 text-slate-200 hover:border-sky-500/60 hover:text-white"
+                    ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-50"
+                    : "border-slate-200 bg-slate-50/70 text-[#002040] hover:border-[#0060f0]/50 hover:bg-white"
                 }`}
               >
-                <span>{step.label}</span>
-                {step.ready && <span className="ml-1 text-emerald-400">✓</span>}
+                <span className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-bold ${
+                      step.ready
+                        ? "bg-emerald-600 text-white"
+                        : "bg-[#002040] text-white"
+                    }`}
+                  >
+                    {step.ready ? "✓" : step.num}
+                  </span>
+                  <span>{step.label}</span>
+                </span>
               </a>
             ))}
           </div>
@@ -622,10 +715,12 @@ export default function RegistrationDemoClient() {
       {errors.length > 0 && (
         <div
           role="alert"
-          className="rounded-2xl border border-red-500/70 bg-red-950/50 p-5 text-sm text-red-100"
+          className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900 shadow-xs"
         >
-          <p className="font-bold text-red-200">Please fix the following before submitting:</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs sm:text-sm">
+          <p className="font-bold text-rose-800">
+            Please fix {errors.length} item{errors.length === 1 ? "" : "s"} before submitting:
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-rose-800">
             {errors.map((err) => (
               <li key={err}>{err}</li>
             ))}
@@ -633,559 +728,772 @@ export default function RegistrationDemoClient() {
         </div>
       )}
 
-      {/* SECTION 1: ENTRY & VEHICLE SPECS */}
-      <fieldset id="sec-1" className="scroll-mt-6 rounded-2xl border border-slate-700 bg-slate-900 p-5 sm:p-6">
-        <legend className="px-2 text-xs font-bold uppercase tracking-widest text-sky-300">
-          Section 1 of 4 • Entry, Vehicle &amp; Operations Specs
-        </legend>
-
-        <div className="mt-2 grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium text-slate-200 sm:col-span-2">
-            Organization / Entry Name <span className="text-red-400">*</span>
-            <input
-              type="text"
-              required
-              value={entryName}
-              onChange={(e) => setEntryName(e.target.value)}
-              placeholder="e.g. Pride Center San Antonio"
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
-            />
-          </label>
-
-          <label className="block text-sm font-medium text-slate-200">
-            Entry Category <span className="text-red-400">*</span>
-            <select
-              value={entryCategory}
-              onChange={(e) => setEntryCategory(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
-            >
-              {ENTRY_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block text-sm font-medium text-slate-200">
-            Primary Vehicle / Movement Type <span className="text-red-400">*</span>
-            <select
-              required
-              value={vehicleType}
-              onChange={(e) => setVehicleType(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
-            >
-              <option value="">Select vehicle or movement type...</option>
-              {VEHICLE_TYPE_OPTIONS.map((v) => (
-                <option key={v.value} value={v.value}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
-            <span className="mt-1 block text-xs text-slate-400">
-              Shown on neighboring floats&apos; Staging Cards so units line up visually with 0 volunteers.
+      {/* ================= SECTION 1: ENTRY, VEHICLE & OPERATIONS SPECS ================= */}
+      <section
+        id="sec-1"
+        className="scroll-mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+          <div className="flex items-center gap-3.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0060f0] text-sm font-extrabold text-white shadow-xs">
+              1
             </span>
-          </label>
+            <div>
+              <h2 className="text-base font-bold text-[#002040]">
+                Entry, Vehicle &amp; Operations Specs
+              </h2>
+              <p className="text-xs text-slate-500">
+                Used by Parade Operations for SAC division placement, spacing, and overhead clearance.
+              </p>
+            </div>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+              section1Ready
+                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                : "bg-slate-200/70 text-slate-600"
+            }`}
+          >
+            {section1Ready ? "✓ Ready" : "Step 1 of 4"}
+          </span>
+        </div>
 
-          <div className="grid grid-cols-3 gap-3 sm:col-span-2">
-            <label className="block text-sm font-medium text-slate-200">
-              Length (ft) <span className="text-red-400">*</span>
+        <div className="space-y-5 p-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-xs font-semibold text-[#002040] sm:col-span-2">
+              Organization / Entry Name <span className="text-[#f01030]">*</span>
               <input
-                type="number"
-                min="4"
-                max="120"
-                step="1"
-                value={lengthFeet}
-                onChange={(e) => setLengthFeet(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
+                type="text"
+                value={entryName}
+                onChange={(e) => setEntryName(e.target.value)}
+                placeholder="e.g., Pride Center San Antonio — Illuminated Float"
+                className={INPUT_CLASS}
               />
             </label>
-            <label className="block text-sm font-medium text-slate-200">
-              Height (ft) <span className="text-red-400">*</span>
-              <input
-                type="number"
-                min="4"
-                max="20"
-                step="0.5"
-                value={heightFeet}
-                onChange={(e) => setHeightFeet(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
-              />
+
+            <label className="block text-xs font-semibold text-[#002040]">
+              Entry Category <span className="text-[#f01030]">*</span>
+              <select
+                value={entryCategory}
+                onChange={(e) => setEntryCategory(e.target.value)}
+                className={INPUT_CLASS}
+              >
+                <option value="">Select category…</option>
+                <option value="nonprofit">Nonprofit / Community Organization</option>
+                <option value="corporate">Corporate Sponsor / Business</option>
+                <option value="float">Illuminated Parade Float</option>
+                <option value="marching_band">Marching Band / Dance Troupe</option>
+                <option value="civic_emergency">Civic / First Responder / Fire Truck</option>
+                <option value="political">Elected Official / Civic Campaign</option>
+              </select>
             </label>
-            <label className="block text-sm font-medium text-slate-200">
-              Width (ft)
-              <input
-                type="number"
-                min="2"
-                max="16"
-                step="0.5"
-                value={widthFeet}
-                onChange={(e) => setWidthFeet(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
-              />
+
+            <label className="block text-xs font-semibold text-[#002040]">
+              Primary Vehicle Type <span className="text-[#f01030]">*</span>
+              <select
+                value={vehicleType}
+                onChange={(e) => setVehicleType(e.target.value)}
+                className={INPUT_CLASS}
+              >
+                <option value="">Select vehicle type…</option>
+                <option value="float">Tow Vehicle + Decorated Float Trailer</option>
+                <option value="truck">Pickup Truck / SUV / Convertible</option>
+                <option value="fire_truck">Fire Truck / Large Emergency Apparatus</option>
+                <option value="motorcycle">Motorcycle / Scooter Group</option>
+                <option value="walking_group">Walking / Marching Group Only (No Vehicle)</option>
+                <option value="bicycle">Bicycle / Pedicab Group (Non-Motorized)</option>
+              </select>
             </label>
           </div>
 
-          {heightCaution && (
-            <div className="rounded-xl border border-amber-500/60 bg-amber-950/40 px-4 py-3 text-xs text-amber-100 sm:col-span-2">
-              <strong>Texas Transportation Code § 621.207(b) Clearance Notice ({heightFeet} ft):</strong>{" "}
-              Any entry above <strong>13 ft 6 in</strong> places an affirmative duty on the operator
-              to clear all low Tobin Hill oak branches, traffic signals, and overhead lines along N. Main Ave.
+          {/* Physical Dimensions Grid */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Physical Dimensions &amp; Group Size
+            </p>
+            <div className="mt-3 grid gap-4 sm:grid-cols-4">
+              <label className="block text-xs font-semibold text-[#002040]">
+                Total Length (ft) <span className="text-[#f01030]">*</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={120}
+                  step="0.5"
+                  value={lengthFeet}
+                  onChange={(e) => setLengthFeet(e.target.value)}
+                  placeholder="e.g. 40"
+                  className={INPUT_CLASS}
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-[#002040]">
+                Max Height (ft) <span className="text-[#f01030]">*</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  step="0.1"
+                  value={heightFeet}
+                  onChange={(e) => setHeightFeet(e.target.value)}
+                  placeholder="Max 14.0"
+                  className={INPUT_CLASS}
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-[#002040]">
+                Max Width (ft)
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  step="0.5"
+                  value={widthFeet}
+                  onChange={(e) => setWidthFeet(e.target.value)}
+                  placeholder="8.5"
+                  className={INPUT_CLASS}
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-[#002040]">
+                Participants <span className="text-[#f01030]">*</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={participantCount}
+                  onChange={(e) => setParticipantCount(e.target.value)}
+                  placeholder="e.g. 32"
+                  className={INPUT_CLASS}
+                />
+              </label>
             </div>
-          )}
 
-          {heightBlocked && (
-            <div className="rounded-xl border border-red-500/70 bg-red-950/50 px-4 py-3 text-xs text-red-100 sm:col-span-2">
-              <strong>Exceeds Legal 14-Foot Maximum (Tx. Transp. Code § 621.207(a)):</strong>{" "}
-              Entries over 14 feet cannot operate on public streets without a TxDMV oversize permit.
-              Please lower your float design to 14 ft or less.
+            {heightCaution && (
+              <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                <strong>Overhead Clearance Advisory (Tx Transp. Code § 621.207):</strong> Entries
+                between <strong>13.6 ft and 14.0 ft</strong> will be flagged for N. Main Ave tree
+                canopy and utility-line spotter review at staging.
+              </div>
+            )}
+
+            {heightBlocked && (
+              <div className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900">
+                <strong>Over Legal Height Limit (14.0 ft Max):</strong> Texas Transportation Code
+                § 621.207 caps vehicle/float height at 14.0 ft. Please lower props/arches to 14.0 ft
+                or less before registering.
+              </div>
+            )}
+          </div>
+
+          {/* Night Parade & NOC Operational Flags */}
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Parade-Night Operations Flags
+            </p>
+            <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-xs transition ${
+                  hasLoudMusic
+                    ? "border-[#0060f0]/50 bg-[#0060f0]/[0.04]"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={hasLoudMusic}
+                  onChange={(e) => setHasLoudMusic(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#0060f0]"
+                />
+                <span>
+                  <strong className="block text-[#002040]">Loud DJ / Amplified PA System</strong>
+                  <span className="text-slate-500">
+                    Helps NOC separate loud sound systems from marching bands &amp; choirs.
+                  </span>
+                </span>
+              </label>
+
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-xs transition ${
+                  hasGenerator
+                    ? "border-[#0060f0]/50 bg-[#0060f0]/[0.04]"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={hasGenerator}
+                  onChange={(e) => setHasGenerator(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#0060f0]"
+                />
+                <span>
+                  <strong className="block text-[#002040]">Onboard Gas / Inverter Generator</strong>
+                  <span className="text-slate-500">
+                    Triggers SAFD 2nd fire-extinguisher &amp; exhaust safety attestation below.
+                  </span>
+                </span>
+              </label>
+
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-xs transition ${
+                  hasNightLighting
+                    ? "border-[#0060f0]/50 bg-[#0060f0]/[0.04]"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={hasNightLighting}
+                  onChange={(e) => setHasNightLighting(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#0060f0]"
+                />
+                <span>
+                  <strong className="block text-[#002040]">
+                    Illuminated Night Lighting (9:00 PM Parade)
+                  </strong>
+                  <span className="text-slate-500">
+                    Confirms float/walkers will carry visible LED or reflective night lighting.
+                  </span>
+                </span>
+              </label>
+
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-xs transition ${
+                  hasMinors
+                    ? "border-amber-400 bg-amber-50/70"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={hasMinors}
+                  onChange={(e) => setHasMinors(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-amber-600"
+                />
+                <span>
+                  <strong className="block text-[#002040]">
+                    Minors (Under 18) Riding or Marching
+                  </strong>
+                  <span className="text-slate-500">
+                    Texas law requires individual parent/guardian minor waivers &amp; supervision.
+                  </span>
+                </span>
+              </label>
             </div>
-          )}
 
-          <label className="block text-sm font-medium text-slate-200">
-            Estimated Participants / Walkers <span className="text-red-400">*</span>
-            <input
-              type="number"
-              min="1"
-              max="500"
-              value={participantCount}
-              onChange={(e) => setParticipantCount(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
-            />
-          </label>
+            {hasMinors && (
+              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+                <input
+                  type="checkbox"
+                  checked={minorsSupervisionAck}
+                  onChange={(e) => setMinorsSupervisionAck(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-amber-600"
+                />
+                <span>
+                  <strong>Minor Safety &amp; Parent Waiver Confirmation:</strong> I confirm adult
+                  chaperones will supervise all minors on/around our entry and that individual
+                  parent/guardian waivers will be collected separately prior to staging (required
+                  under Texas law, <em>Munoz v. II Jaz Inc.</em>).
+                </span>
+              </label>
+            )}
+          </div>
 
-          <label className="block text-sm font-medium text-slate-200">
-            Short Operational / Visual Description
-            <input
-              type="text"
+          <label className="block text-xs font-semibold text-[#002040]">
+            Special Staging or Accessibility Notes{" "}
+            <span className="font-normal text-slate-400">(Optional)</span>
+            <textarea
+              rows={2}
               value={entryNotes}
               onChange={(e) => setEntryNotes(e.target.value)}
-              placeholder="e.g. Rainbow LED arch + 20 dancers"
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              placeholder="e.g., Wheelchair lift access needed, tow trailer hitch length, live band instruments..."
+              className={INPUT_CLASS}
             />
           </label>
         </div>
+      </section>
 
-        {/* Operational & Night Parade Flags */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200 hover:border-slate-500">
-            <input
-              type="checkbox"
-              checked={hasLoudMusic}
-              onChange={(e) => setHasLoudMusic(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded"
-            />
-            <span>
-              <strong className="block text-sm text-white">Loud Music / Amplified DJ</strong>
-              Helps organizers avoid placing two bass-heavy floats back-to-back.
+      {/* ================= SECTION 2: TWO-CONTACT SPLIT & TWILIO 10DLC SMS ================= */}
+      <section
+        id="sec-2"
+        className="scroll-mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+          <div className="flex items-center gap-3.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#6000f0] text-sm font-extrabold text-white shadow-xs">
+              2
             </span>
-          </label>
-
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200 hover:border-slate-500">
-            <input
-              type="checkbox"
-              checked={hasGenerator}
-              onChange={(e) => setHasGenerator(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded"
-            />
-            <span>
-              <strong className="block text-sm text-white">Gasoline Generator On Float</strong>
-              Triggers SAFD Fire Code 2nd fire extinguisher &amp; fuel rules below.
-            </span>
-          </label>
-
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200 hover:border-slate-500">
-            <input
-              type="checkbox"
-              checked={hasNightLighting}
-              onChange={(e) => setHasNightLighting(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded"
-            />
-            <span>
-              <strong className="block text-sm text-white">
-                Nighttime Illumination Confirmed <span className="text-red-400">*</span>
-              </strong>
-              Required by Pride San Antonio for the 9:00 PM night parade.
-            </span>
-          </label>
-
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200 hover:border-slate-500">
-            <input
-              type="checkbox"
-              checked={hasMinors}
-              onChange={(e) => setHasMinors(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded"
-            />
-            <span>
-              <strong className="block text-sm text-white">Minors (Under 18) Participating</strong>
-              Flags youth contingents for adult supervision &amp; Texas rider safety rules.
-            </span>
-          </label>
+            <div>
+              <h2 className="text-base font-bold text-[#002040]">
+                Contacts &amp; Parade-Night Alerts
+              </h2>
+              <p className="text-xs text-slate-500">
+                Separates your official org contact from the non-driving helper on the float.
+              </p>
+            </div>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+              section2Ready
+                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                : "bg-slate-200/70 text-slate-600"
+            }`}
+          >
+            {section2Ready ? "✓ Ready" : "Step 2 of 4"}
+          </span>
         </div>
 
-        {hasMinors && (
-          <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-purple-500/50 bg-purple-950/30 p-3.5 text-xs text-purple-100">
-            <input
-              type="checkbox"
-              checked={minorsSupervisionAck}
-              onChange={(e) => setMinorsSupervisionAck(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded"
-            />
-            <span>
-              <strong>Youth Safety &amp; Supervision Acknowledgment (Texas Law Note):</strong> Under
-              Texas law (<em>Munoz v. II Jaz Inc.</em>), parental pre-injury waivers cannot waive a
-              minor&apos;s own claim. We confirm dedicated adult chaperones will supervise all minors
-              and no minor will sit on open trailer edges or board/exit moving floats.
-            </span>
-          </label>
-        )}
-      </fieldset>
-
-      {/* SECTION 2: TWO-CONTACT SPLIT & TWILIO 10DLC SMS CONSENT */}
-      <fieldset id="sec-2" className="scroll-mt-6 rounded-2xl border border-slate-700 bg-slate-900 p-5 sm:p-6">
-        <legend className="px-2 text-xs font-bold uppercase tracking-widest text-sky-300">
-          Section 2 of 4 • Contacts &amp; Parade-Night Alerts
-        </legend>
-
-        <p className="mt-1 text-xs text-slate-400">
-          <strong>Primary Org Contact</strong> receives official receipts, waivers, and billing notices.{" "}
-          <strong>Day-Of Float Comms Lead</strong> is the non-driving helper physically on the float
-          who receives live staging &amp; pacing alerts on parade night.
-        </p>
-
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className="block text-sm font-medium text-slate-200">
-            Primary Contact Name <span className="text-red-400">*</span>
-            <input
-              type="text"
-              required
-              value={primaryName}
-              onChange={(e) => setPrimaryName(e.target.value)}
-              placeholder="Full name"
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
-            />
-          </label>
-
-          <label className="block text-sm font-medium text-slate-200">
-            Primary Email <span className="text-red-400">*</span>
-            <input
-              type="email"
-              required
-              value={primaryEmail}
-              onChange={(e) => setPrimaryEmail(e.target.value)}
-              placeholder="name@org.org"
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
-            />
-          </label>
-
-          <label className="block text-sm font-medium text-slate-200">
-            Primary Phone <span className="text-red-400">*</span>
-            <input
-              type="tel"
-              required
-              value={primaryPhone}
-              onChange={(e) => setPrimaryPhone(formatUsPhone(e.target.value))}
-              placeholder="(210) 555-0142"
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
-            />
-          </label>
-        </div>
-
-        <div className="mt-4 rounded-xl border border-slate-700 bg-slate-950 p-4">
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-white">
-            <input
-              type="checkbox"
-              checked={sameAsPrimary}
-              onChange={(e) => setSameAsPrimary(e.target.checked)}
-              className="h-4 w-4 rounded"
-            />
-            <span>
-              Day-Of Float Comms Lead is the same person for now (can be updated anytime before June
-              in our Parade Pass)
-            </span>
-          </label>
-
-          {!sameAsPrimary && (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-medium text-slate-300">
-                Day-Of Float Comms Lead Name (Non-Driving Helper) <span className="text-red-400">*</span>
+        <div className="space-y-5 p-6">
+          {/* Primary Contact */}
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Primary Organization Contact (Official Receipts &amp; Waivers)
+            </p>
+            <div className="mt-3 grid gap-4 sm:grid-cols-3">
+              <label className="block text-xs font-semibold text-[#002040]">
+                Full Name <span className="text-[#f01030]">*</span>
                 <input
                   type="text"
-                  value={commsName}
-                  onChange={(e) => setCommsName(e.target.value)}
-                  placeholder="Passenger or lead walker"
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                  value={primaryName}
+                  onChange={(e) => setPrimaryName(e.target.value)}
+                  placeholder="Maria Gonzalez"
+                  className={INPUT_CLASS}
                 />
               </label>
-              <label className="block text-xs font-medium text-slate-300">
-                Day-Of Float Comms Lead Cell # <span className="text-red-400">*</span>
+
+              <label className="block text-xs font-semibold text-[#002040]">
+                Email Address <span className="text-[#f01030]">*</span>
+                <input
+                  type="email"
+                  value={primaryEmail}
+                  onChange={(e) => setPrimaryEmail(e.target.value)}
+                  placeholder="events@org.org"
+                  className={INPUT_CLASS}
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-[#002040]">
+                Phone Number <span className="text-[#f01030]">*</span>
                 <input
                   type="tel"
-                  value={commsPhone}
-                  onChange={(e) => setCommsPhone(formatUsPhone(e.target.value))}
-                  placeholder="(210) 555-0199"
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                  value={primaryPhone}
+                  onChange={(e) => setPrimaryPhone(formatUsPhone(e.target.value))}
+                  placeholder="(210) 555-0142"
+                  className={INPUT_CLASS}
                 />
               </label>
             </div>
-          )}
+          </div>
+
+          {/* Day-Of Float Comms Lead */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Day-Of Float Comms Lead (Non-Driving Helper on the Float)
+              </p>
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0060f0]">
+                <input
+                  type="checkbox"
+                  checked={sameAsPrimary}
+                  onChange={(e) => setSameAsPrimary(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[#0060f0]"
+                />
+                Same person as Primary Contact
+              </label>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              This person can be updated anytime before parade night inside your Parade Pass link
+              without emailing organizers.
+            </p>
+
+            {!sameAsPrimary && (
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <label className="block text-xs font-semibold text-[#002040]">
+                  Day-Of Helper Name <span className="text-[#f01030]">*</span>
+                  <input
+                    type="text"
+                    value={commsName}
+                    onChange={(e) => setCommsName(e.target.value)}
+                    placeholder="Jordan Reyes"
+                    className={INPUT_CLASS}
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-[#002040]">
+                  Day-Of Helper Cell Phone <span className="text-[#f01030]">*</span>
+                  <input
+                    type="tel"
+                    value={commsPhone}
+                    onChange={(e) => setCommsPhone(formatUsPhone(e.target.value))}
+                    placeholder="(210) 555-0199"
+                    className={INPUT_CLASS}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Twilio A2P 10DLC Optional SMS Opt-In */}
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700 transition hover:border-[#0060f0]/40">
+            <input
+              type="checkbox"
+              checked={smsConsent}
+              onChange={(e) => setSmsConsent(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#0060f0]"
+            />
+            <span>
+              <strong className="text-[#002040]">
+                Optional: Opt in to Parade-Day Operational SMS Alerts (Twilio 10DLC Compliant)
+              </strong>
+              <span className="mt-1 block leading-relaxed text-slate-500">
+                By checking this box, I agree to receive non-marketing parade staging, pacing, and
+                safety SMS alerts from ParadeOne on behalf of San Antonio Pride. Msg frequency
+                varies (event week &amp; parade night). Msg &amp; data rates may apply. Reply{" "}
+                <strong>STOP</strong> to cancel, <strong>HELP</strong> for help. Consent is not
+                required to register. See{" "}
+                <Link href="/sms-terms" className="font-semibold text-[#0060f0] hover:underline">
+                  SMS Terms
+                </Link>{" "}
+                &amp;{" "}
+                <Link href="/privacy" className="font-semibold text-[#0060f0] hover:underline">
+                  Privacy Policy
+                </Link>
+                .
+              </span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      {/* ================= SECTION 3: CITY OF SAN ANTONIO & SAFD SAFETY ================= */}
+      <section
+        id="sec-3"
+        className="scroll-mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+          <div className="flex items-center gap-3.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#009040] text-sm font-extrabold text-white shadow-xs">
+              3
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-[#002040]">
+                City of San Antonio &amp; SAFD Safety Rules
+              </h2>
+              <p className="text-xs text-slate-500">
+                Required municipal parade ordinance and fire-safety attestations.
+              </p>
+            </div>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+              section3Ready
+                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                : "bg-slate-200/70 text-slate-600"
+            }`}
+          >
+            {section3Ready ? "✓ Ready" : "Step 3 of 4"}
+          </span>
         </div>
 
-        {/* Twilio A2P 10DLC Compliant Optional SMS Opt-In */}
-        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 bg-slate-950 p-3.5 text-xs text-slate-300">
-          <input
-            type="checkbox"
-            checked={smsConsent}
-            onChange={(e) => setSmsConsent(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded"
-          />
-          <span>
-            <strong className="text-white">Optional: Receive ParadeOne SMS Operational Alerts</strong>{" "}
-            — By checking this box, you agree to receive parade-day staging, check-in, and emergency
-            hold text messages from <strong>ParadeOne</strong>. Message frequency varies. Message and
-            data rates may apply. Reply <strong>STOP</strong> to opt out or <strong>HELP</strong> for
-            help. View our{" "}
-            <Link href="/privacy" target="_blank" className="text-sky-400 underline">
-              Privacy Policy
-            </Link>{" "}
-            and{" "}
-            <Link href="/sms-terms" target="_blank" className="text-sky-400 underline">
-              SMS Terms
-            </Link>
-            .
-          </span>
-        </label>
-      </fieldset>
-
-      {/* SECTION 3: CITY OF SAN ANTONIO & SAFD SAFETY ATTESTATIONS */}
-      <fieldset id="sec-3" className="scroll-mt-6 rounded-2xl border border-slate-700 bg-slate-900 p-5 sm:p-6">
-        <legend className="px-2 text-xs font-bold uppercase tracking-widest text-sky-300">
-          Section 3 of 4 • City of San Antonio &amp; SAFD Safety Rules
-        </legend>
-
-        <div className="mt-2 space-y-3 text-xs text-slate-200">
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 bg-slate-950 p-3.5">
+        <div className="space-y-3.5 p-6 text-xs text-slate-700">
+          <label
+            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+              noThrowingAck
+                ? "border-emerald-300 bg-emerald-50/50"
+                : "border-slate-200 bg-white hover:border-slate-300"
+            }`}
+          >
             <input
               type="checkbox"
               checked={noThrowingAck}
               onChange={(e) => setNoThrowingAck(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded"
+              className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#009040]"
             />
             <span>
-              <strong className="text-sm text-white">
-                City of San Antonio Parade Rules (Chapter 19, Art. XVII) <span className="text-red-400">*</span>
+              <strong className="text-[#002040]">
+                City of San Antonio Ch. 19 — No Throwing Objects{" "}
+                <span className="text-[#f01030]">*</span>
               </strong>
-              <br />
-              We agree that NO candy, beads, or giveaways may be thrown from any moving float or
-              vehicle (hand-to-hand distribution by sidewalk walkers only), and acknowledge SAPD has
-              authority to remove non-compliant units from the route immediately.
+              <span className="mt-0.5 block leading-relaxed text-slate-600">
+                I acknowledge that throwing candy, beads, flyers, or objects from any float or
+                vehicle into the crowd is strictly prohibited along the parade route. Hand-to-hand
+                distribution by walkers at the curb only.
+              </span>
             </span>
           </label>
 
           {isMotorized && (
             <>
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-600/50 bg-amber-950/25 p-3.5">
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                  safdExtinguisherAck
+                    ? "border-emerald-300 bg-emerald-50/50"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={safdExtinguisherAck}
                   onChange={(e) => setSafdExtinguisherAck(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded"
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#009040]"
                 />
                 <span>
-                  <strong className="text-sm text-amber-100">
-                    SAFD Fire Code Compliance (Motorized / Towed Entries) <span className="text-red-400">*</span>
+                  <strong className="text-[#002040]">
+                    SAFD Fire Code — 2A:10B:C Extinguisher &amp; Flame Retardancy{" "}
+                    <span className="text-[#f01030]">*</span>
                   </strong>
-                  <br />
-                  We confirm this unit will carry at least <strong>one (1) 2-A:10-B:C dry-chemical fire extinguisher</strong>{" "}
-                  (current annual tag or new purchase receipt, accessible to driver), use only
-                  noncombustible/UL flame-retardant decor, route exhaust past the float perimeter,
-                  and secure all night-lighting cords safely.
+                  <span className="mt-0.5 block leading-relaxed text-slate-600">
+                    I attest that our motorized entry will carry an inspected, accessible{" "}
+                    <strong>2A:10B:C (minimum 5 lb) ABC fire extinguisher</strong>, that decorative
+                    materials are flame-retardant, and that no open flames, pyrotechnics, or smoking
+                    are permitted on the float.
+                  </span>
                 </span>
               </label>
 
               {hasGenerator && (
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-500/70 bg-amber-950/40 p-3.5">
+                <label
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                    safdGeneratorAck
+                      ? "border-emerald-300 bg-emerald-50/50"
+                      : "border-amber-300 bg-amber-50/60"
+                  }`}
+                >
                   <input
                     type="checkbox"
                     checked={safdGeneratorAck}
                     onChange={(e) => setSafdGeneratorAck(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded"
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#009040]"
                   />
                   <span>
-                    <strong className="text-sm text-amber-100">
-                      SAFD Generator Safety Attestation <span className="text-red-400">*</span>
+                    <strong className="text-[#002040]">
+                      SAFD Generator Safety — 2nd Extinguisher &amp; Exhaust Clearance{" "}
+                      <span className="text-[#f01030]">*</span>
                     </strong>
-                    <br />
-                    We confirm an <strong>additional 2-A:10-B:C fire extinguisher</strong> dedicated
-                    to the generator, rigid ventilated mounting away from riders/decor, and{" "}
-                    <strong>ZERO spare/reserve gasoline cans</strong> carried on the float or tow vehicle.
+                    <span className="mt-0.5 block leading-relaxed text-slate-600">
+                      I attest that our onboard generator will have a{" "}
+                      <strong>dedicated 2nd 2A:10B:C extinguisher</strong>, unobstructed exhaust
+                      vented away from riders, and will not be refueled while hot or in staging.
+                    </span>
                   </span>
                 </label>
               )}
 
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 bg-slate-950 p-3.5">
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                  txAutoInsuranceAck
+                    ? "border-emerald-300 bg-emerald-50/50"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={txAutoInsuranceAck}
                   onChange={(e) => setTxAutoInsuranceAck(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded"
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#009040]"
                 />
                 <span>
-                  <strong className="text-sm text-white">
-                    Licensed Driver &amp; Texas Ch. 601 Liability Insurance <span className="text-red-400">*</span>
+                  <strong className="text-[#002040]">
+                    Texas Ch. 601 Auto Liability Insurance &amp; Licensed Driver{" "}
+                    <span className="text-[#f01030]">*</span>
                   </strong>
-                  <br />
-                  We confirm the vehicle operator holds a valid driver&apos;s license and active
-                  auto/commercial liability insurance covering parade operation (note: personal auto
-                  policies often exclude modified floats).
+                  <span className="mt-0.5 block leading-relaxed text-slate-600">
+                    I attest that the vehicle driver holds a valid driver&apos;s license and that
+                    active Texas commercial/auto liability insurance covers parade operation.
+                  </span>
                 </span>
               </label>
 
-              <div className="rounded-xl border border-slate-700 bg-slate-950 p-3.5">
-                <label className="block text-sm font-semibold text-white">
-                  Optional: Certificate of Insurance (COI) Upload
-                  <span className="ml-2 text-xs font-normal text-slate-400">
-                    (Or upload later in your Parade Pass Readiness Checklist)
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
+                <label className="block text-xs font-bold text-[#002040]">
+                  Optional: Upload Certificate of Insurance (COI)
+                  <span className="ml-2 font-normal text-slate-500">
+                    (PDF, PNG, JPEG, or WebP • max 10 MB — or upload later via Parade Pass)
                   </span>
                   <input
                     type="file"
                     accept="application/pdf,image/png,image/jpeg,image/webp"
                     onChange={handleCoiFileChange}
-                    className="mt-2 block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700"
+                    className="mt-2.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#002040] file:px-3.5 file:py-2 file:text-xs font-semibold file:font-bold file:text-white hover:file:bg-[#003366]"
                   />
                 </label>
                 {coiError && (
-                  <p className="mt-1.5 text-xs font-semibold text-red-300">{coiError}</p>
+                  <p className="mt-2 text-xs font-semibold text-rose-700">{coiError}</p>
                 )}
                 {coiFileName && (
-                  <p className="mt-1.5 text-xs text-emerald-300">Selected (demo only): {coiFileName}</p>
+                  <p className="mt-2 text-xs font-semibold text-emerald-700">
+                    ✓ Selected (demo only): {coiFileName}
+                  </p>
                 )}
               </div>
             </>
           )}
         </div>
-      </fieldset>
+      </section>
 
-      {/* SECTION 4: STANDALONE TEXAS FAIR NOTICE WAIVER & E-SIGNATURE */}
-      <fieldset id="sec-4" className="scroll-mt-6 rounded-2xl border border-slate-700 bg-slate-900 p-5 sm:p-6">
-        <legend className="px-2 text-xs font-bold uppercase tracking-widest text-sky-300">
-          Section 4 of 4 • Liability Waiver &amp; Electronic Signature
-        </legend>
-
-        {/* Plain-English Quick Summary */}
-        <div className="mt-2 rounded-xl border border-slate-700 bg-slate-950/70 p-3.5 text-xs text-slate-300">
-          <p className="font-semibold text-white">Plain-English Summary (full legal text below):</p>
-          <ul className="mt-1.5 list-disc space-y-1 pl-4">
-            <li>
-              <strong>Release &amp; Indemnification:</strong> Releases Pride San Antonio, City of San Antonio,
-              and ParadeOne LLC from ordinary-negligence claims arising from your entry&apos;s participation.
-            </li>
-            <li>
-              <strong>Minors &amp; Authority:</strong> You confirm you are authorized to sign for your
-              organization (note: parents/guardians of minors must sign individual minor waivers separately).
-            </li>
-            <li>
-              <strong>Texas UETA E-Sign:</strong> Your drawn signature and timestamp are embedded into a
-              downloadable PDF receipt.
-            </li>
-          </ul>
-        </div>
-
-        {/* Conspicuous Texas Fair Notice Box */}
-        <div className="mt-3 max-h-60 overflow-y-auto rounded-xl border-2 border-amber-400/70 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-amber-50">
-          <pre className="whitespace-pre-wrap font-sans text-xs font-semibold leading-relaxed">
-            {PRIDE_WAIVER_TEXT}
-          </pre>
-        </div>
-
-        <label className="mt-4 flex cursor-pointer items-start gap-3 text-xs text-slate-200">
-          <input
-            type="checkbox"
-            checked={uetaConsent}
-            onChange={(e) => setUetaConsent(e.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 rounded"
-          />
-          <span>
-            <strong className="text-white">
-              Electronic Signature Consent (Texas UETA Ch. 322) <span className="text-red-400">*</span>
-            </strong>{" "}
-            — I have read the bolded Liability Release &amp; Indemnification above, agree to sign
-            electronically, and understand a retainable PDF copy will be provided upon submission.
+      {/* ================= SECTION 4: TEXAS FAIR NOTICE WAIVER & E-SIGNATURE ================= */}
+      <section
+        id="sec-4"
+        className="scroll-mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+          <div className="flex items-center gap-3.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#f01030] text-sm font-extrabold text-white shadow-xs">
+              4
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-[#002040]">
+                Liability Waiver &amp; Electronic Signature
+              </h2>
+              <p className="text-xs text-slate-500">
+                Standalone Texas Fair Notice release &amp; Texas UETA Ch. 322 e-signature.
+              </p>
+            </div>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+              section4Ready
+                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                : "bg-slate-200/70 text-slate-600"
+            }`}
+          >
+            {section4Ready ? "✓ Ready" : "Step 4 of 4"}
           </span>
-        </label>
+        </div>
 
-        <div className="mt-4 grid gap-4">
-          <label className="block text-sm font-medium text-slate-200">
-            Authorized Signer Full Legal Name <span className="text-red-400">*</span>
+        <div className="space-y-5 p-6">
+          {/* Plain-English Quick Summary */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs text-slate-600">
+            <p className="font-bold text-[#002040]">
+              Plain-English Summary (full Texas Fair Notice legal text below):
+            </p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              <li>
+                <strong className="text-[#002040]">Release &amp; Indemnification:</strong> Releases
+                Pride San Antonio, City of San Antonio, and ParadeOne LLC from ordinary-negligence
+                claims arising from your entry&apos;s participation.
+              </li>
+              <li>
+                <strong className="text-[#002040]">Authority &amp; Minors:</strong> You confirm you
+                are authorized to sign for your organization (parents/guardians of minors must sign
+                individual minor waivers separately).
+              </li>
+              <li>
+                <strong className="text-[#002040]">Texas UETA E-Sign:</strong> Your drawn signature
+                and timestamp are embedded into a downloadable PDF receipt.
+              </li>
+            </ul>
+          </div>
+
+          {/* Conspicuous Texas Fair Notice Box */}
+          <div className="max-h-60 overflow-y-auto rounded-xl border-2 border-amber-400 bg-amber-50/70 p-4 text-[#002040]">
+            <pre className="whitespace-pre-wrap font-sans text-xs font-semibold leading-relaxed">
+              {PRIDE_WAIVER_TEXT}
+            </pre>
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-3 text-xs text-slate-700">
             <input
-              type="text"
-              required
-              value={signerName}
-              onChange={(e) => setSignerName(e.target.value)}
-              placeholder="Type your full legal name"
-              className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none"
+              type="checkbox"
+              checked={uetaConsent}
+              onChange={(e) => setUetaConsent(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#0060f0]"
             />
+            <span>
+              <strong className="text-[#002040]">
+                Electronic Signature Consent (Texas UETA Ch. 322){" "}
+                <span className="text-[#f01030]">*</span>
+              </strong>
+              <span className="mt-0.5 block text-slate-600">
+                I agree to sign this waiver electronically and confirm that my electronic signature
+                has the same legal effect as a handwritten ink signature.
+              </span>
+            </span>
           </label>
 
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-200">
-                Draw Signature Below <span className="text-red-400">*</span>
-              </span>
-              <button
-                type="button"
-                onClick={handleClearSignature}
-                className="text-xs font-semibold text-sky-400 hover:underline"
-              >
-                Clear Signature
-              </button>
-            </div>
-            <div className="mt-1.5 overflow-hidden rounded-xl border-2 border-slate-500 bg-white shadow-inner">
-              <SignatureCanvas
-                ref={signatureRef}
-                penColor="#0f172a"
-                onEnd={() => setHasSignatureStroke(true)}
-                canvasProps={{ className: "h-48 w-full cursor-crosshair touch-none sm:h-44" }}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-xs font-semibold text-[#002040]">
+              Authorized Signer Full Legal Name <span className="text-[#f01030]">*</span>
+              <input
+                type="text"
+                value={signerName}
+                onChange={(e) => setSignerName(e.target.value)}
+                placeholder="Type full legal name"
+                className={INPUT_CLASS}
               />
+            </label>
+
+            <div className="sm:col-span-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#002040]">
+                  Draw Signature Below <span className="text-[#f01030]">*</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearSignature}
+                  className="text-xs font-bold text-[#0060f0] hover:underline"
+                >
+                  Clear Signature
+                </button>
+              </div>
+              <div className="relative mt-1.5 overflow-hidden rounded-xl border-2 border-slate-300 bg-white shadow-inner">
+                <SignatureCanvas
+                  ref={signatureRef}
+                  penColor="#002040"
+                  onEnd={() => setHasSignatureStroke(true)}
+                  canvasProps={{ className: "h-44 w-full cursor-crosshair touch-none sm:h-40" }}
+                />
+                {!hasSignatureStroke && (
+                  <div className="pointer-events-none absolute inset-x-6 bottom-6 border-b border-dashed border-slate-300 pb-1 text-center text-[11px] font-medium text-slate-400">
+                    Sign here with mouse, trackpad, or finger
+                  </div>
+                )}
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">
+                {hasSignatureStroke ? (
+                  <span className="font-semibold text-emerald-700">
+                    ✓ Signature captured — will be embedded directly into your downloadable Waiver
+                    PDF.
+                  </span>
+                ) : (
+                  "Draw your signature inside the white pad above."
+                )}
+              </p>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              {hasSignatureStroke
-                ? "✓ Signature captured — will be embedded directly into your downloadable Waiver PDF."
-                : "Sign inside the white box above with your finger, mouse, or trackpad."}
-            </p>
           </div>
+
+          <label className="flex cursor-pointer items-start gap-3 border-t border-slate-100 pt-4 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={acceptPlatformTerms}
+              onChange={(e) => setAcceptPlatformTerms(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#0060f0]"
+            />
+            <span>
+              I accept the ParadeOne{" "}
+              <Link href="/terms" className="font-semibold text-[#0060f0] hover:underline">
+                Platform Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="font-semibold text-[#0060f0] hover:underline">
+                Privacy Policy
+              </Link>{" "}
+              <span className="text-[#f01030]">*</span>
+            </span>
+          </label>
         </div>
+      </section>
 
-        <label className="mt-4 flex cursor-pointer items-start gap-3 border-t border-slate-800 pt-4 text-xs text-slate-300">
-          <input
-            type="checkbox"
-            checked={acceptPlatformTerms}
-            onChange={(e) => setAcceptPlatformTerms(e.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 rounded"
-          />
-          <span>
-            I agree to ParadeOne&apos;s platform{" "}
-            <Link href="/terms" target="_blank" className="text-sky-400 underline">
-              Terms of Service
-            </Link>{" "}
-            and{" "}
-            <Link href="/privacy" target="_blank" className="text-sky-400 underline">
-              Privacy Policy
-            </Link>
-            . <span className="text-red-400">*</span>
-          </span>
-        </label>
-      </fieldset>
-
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-8">
-        <p className="text-xs text-slate-400">
-          Demo Mode: Submitting validates every field &amp; builds your real signed PDF locally.
+      {/* Primary Submit Bar */}
+      <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:px-6">
+        <p className="text-xs text-slate-500">
+          Sandbox Demo: Clicking submit generates a real signed Waiver PDF locally — no live records
+          or emails are created.
         </p>
         <button
           type="submit"
-          className="rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-sky-500/20 hover:from-sky-400 hover:to-indigo-400"
+          className="w-full shrink-0 rounded-xl bg-[#002040] px-7 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#003366] sm:w-auto"
         >
-          Submit Registration &amp; Generate Signed Waiver PDF →
+          Complete Demo Registration →
         </button>
       </div>
     </form>
