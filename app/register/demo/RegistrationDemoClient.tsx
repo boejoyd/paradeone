@@ -148,7 +148,9 @@ export default function RegistrationDemoClient() {
     setHasNightLighting(true);
     setHasMinors(false);
     setMinorsSupervisionAck(false);
-    setEntryNotes("Tow truck + 30ft decorated flatbed trailer with LED arches and DJ deck.");
+    setEntryNotes(
+      "Tow truck + 30ft illuminated flatbed trailer with rainbow LED arches, DJ deck, and live dance performers. Accessibility: rear step ramp for wheelchair-user riders."
+    );
     setPrimaryName("Maria Gonzalez");
     setPrimaryEmail("events@pridecentersa.example.org");
     setPrimaryPhone("(210) 555-0142");
@@ -340,6 +342,7 @@ export default function RegistrationDemoClient() {
         tx_621_207_caution_flag: Number(submitted.heightFeet) > 13.5,
       },
       participant_count: Number(submitted.participantCount),
+      entry_description_and_notes: entryNotes.trim() || null,
       ops_flags: {
         loud_music_pa: submitted.hasLoudMusic,
         onboard_generator: submitted.hasGenerator,
@@ -975,13 +978,18 @@ export default function RegistrationDemoClient() {
           </div>
 
           <label className="block text-xs font-semibold text-[#002040]">
-            Special Staging or Accessibility Notes{" "}
+            Float / Entry Description &amp; Staging Notes{" "}
             <span className="font-normal text-slate-400">(Optional)</span>
+            <span className="mt-1 block font-normal text-slate-500">
+              Help Parade Operations know what to expect — describe your float theme, setup, props,
+              performers, or walking group. Please also note any special staging or accessibility
+              needs (such as wheelchair lift access or extra turn radius).
+            </span>
             <textarea
-              rows={2}
+              rows={3}
               value={entryNotes}
               onChange={(e) => setEntryNotes(e.target.value)}
-              placeholder="e.g., Wheelchair lift access needed, tow trailer hitch length, live band instruments..."
+              placeholder="e.g., 30ft flatbed float with rainbow LED arches, DJ booth, and 20 walkers in matching shirts. Special needs: wheelchair ramp access and wide turn clearance for tow trailer."
               className={INPUT_CLASS}
             />
           </label>
