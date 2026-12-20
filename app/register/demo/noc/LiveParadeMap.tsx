@@ -394,9 +394,15 @@ export default function LiveParadeMap({
             ? "#a855f7"
             : "#38bdf8";
 
+      const rad = (rotDeg * Math.PI) / 180;
+      const halfVisualW =
+        (Math.abs(Math.cos(rad)) * (lengthPx + 8) + Math.abs(Math.sin(rad)) * 30) / 2;
+
+      const stage = document.createElement("div");
+      stage.style.cssText = "position:relative;width:0;height:0;overflow:visible;";
+
       const spriteHolder = document.createElement("div");
-      spriteHolder.style.transform = `rotate(${rotDeg}deg)`;
-      spriteHolder.style.transformOrigin = "center center";
+      spriteHolder.style.cssText = `position:absolute;left:0;top:0;transform:translate(-50%,-50%) rotate(${rotDeg}deg);transform-origin:center center;line-height:0;`;
       spriteHolder.innerHTML = buildMonopolyVehicleSvg({
         vehicleType: f.vehicleType,
         color: lane.color,
@@ -406,30 +412,38 @@ export default function LiveParadeMap({
         statusRing,
       });
 
-      // Float Name Callout Card positioned cleanly to the EAST of the route (using open map space!)
+      // Tightly anchored connector + Float Name Pill glued right to the vehicle's visual edge
+      const labelRow = document.createElement("div");
+      labelRow.style.cssText = `position:absolute;left:${Math.round(halfVisualW) + 1}px;top:0;transform:translateY(-50%);display:flex;align-items:center;pointer-events:auto;`;
+
+      const stem = document.createElement("span");
+      stem.style.cssText = `display:inline-block;width:8px;height:2px;background:${statusRing};flex-shrink:0;`;
+
       const nameTag = document.createElement("div");
-      nameTag.style.cssText = `position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px;background:${
-        f.helpAlert ? "#be123c" : isSelected ? "#0060f0" : "rgba(2,6,23,0.9)"
+      nameTag.style.cssText = `display:flex;align-items:center;gap:4px;background:${
+        f.helpAlert ? "#be123c" : isSelected ? "#0060f0" : "rgba(2,6,23,0.92)"
       };color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;border:1px solid ${statusRing};white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.45);`;
       const displayName = showNames
         ? ` ${shortFloatName(f.entryName, zoomLevel >= 16.5 ? 26 : 17)}`
         : "";
       nameTag.innerHTML = `<span style="width:6px;height:6px;border-radius:999px;background:${gpsDotColor};display:inline-block;flex-shrink:0;"></span><span>${f.paradeNumber}${displayName}${f.helpAlert ? " 🚨" : ""}</span>`;
 
+      labelRow.appendChild(stem);
+      labelRow.appendChild(nameTag);
+      stage.appendChild(spriteHolder);
+      stage.appendChild(labelRow);
+
       const existing = markersRef.current.get(f.id);
       if (existing) {
         const el = existing.getElement();
         el.innerHTML = "";
-        el.appendChild(spriteHolder);
-        el.appendChild(nameTag);
+        el.appendChild(stage);
         existing.setLngLat(coord);
       } else {
         const wrap = document.createElement("div");
-        wrap.style.cssText =
-          "position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;";
+        wrap.style.cssText = "width:0;height:0;overflow:visible;cursor:pointer;";
         wrap.title = `${f.paradeNumber} • ${f.entryName} (${VEHICLE_LABELS[f.vehicleType]}) • GPS: ${f.gpsSource}`;
-        wrap.appendChild(spriteHolder);
-        wrap.appendChild(nameTag);
+        wrap.appendChild(stage);
         wrap.addEventListener("click", (ev) => {
           ev.stopPropagation();
           onSelectFloatRef.current(f.id);
