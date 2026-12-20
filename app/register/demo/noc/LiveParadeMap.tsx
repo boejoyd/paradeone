@@ -596,8 +596,52 @@ export default function LiveParadeMap({
             </p>
             <p className="mt-0.5 text-[11px] text-slate-400">
               {VEHICLE_LABELS[selectedFloat.vehicleType]} • {selectedFloat.lengthFt} ft • GPS:{" "}
-              <strong className="text-emerald-400">{selectedFloat.gpsSource}</strong> ({selectedFloat.gpsAgeSec}s)
+              <strong className="text-emerald-400">{selectedFloat.gpsSource}</strong> ({selectedFloat.gpsAgeSec}s • {selectedFloat.batteryPct}% batt)
             </p>
+
+            {/* Driver / Primary Contact & Day-Of Helper Contacts */}
+            <div className="mt-2.5 space-y-1.5 rounded-lg border border-slate-800 bg-slate-900/90 p-2.5 text-[11px]">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Day-Of Float Helper
+                  </span>
+                  <p className="font-bold text-white">{selectedFloat.commsName}</p>
+                </div>
+                <span
+                  className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                    selectedFloat.smsOptIn
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "bg-amber-500/20 text-amber-300"
+                  }`}
+                >
+                  {selectedFloat.smsOptIn ? "SMS ✓" : "PWA Only"}
+                </span>
+              </div>
+              <a
+                href={`tel:${selectedFloat.commsPhone.replace(/\D/g, "")}`}
+                className="inline-block font-mono font-bold text-sky-400 hover:underline"
+              >
+                📞 {selectedFloat.commsPhone}
+              </a>
+
+              <div className="border-t border-slate-800 pt-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Primary / Driver Contact
+                </span>
+                <p className="font-semibold text-slate-200">{selectedFloat.primaryName}</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px]">
+                  <a
+                    href={`tel:${selectedFloat.primaryPhone.replace(/\D/g, "")}`}
+                    className="font-mono font-bold text-sky-400 hover:underline"
+                  >
+                    📞 {selectedFloat.primaryPhone}
+                  </a>
+                  <span className="truncate text-slate-400">{selectedFloat.primaryEmail}</span>
+                </div>
+              </div>
+            </div>
+
             <div className="mt-2.5 grid grid-cols-4 gap-1">
               <button
                 type="button"
