@@ -301,13 +301,19 @@ export default function ArtifactsDemoClient({
                   .
                 </li>
                 <li>
-                  <strong>Mid-June (June 15, 2027):</strong> You&apos;ll receive{" "}
+                  <strong>Approval Email (Email #2 — &ldquo;You&apos;re Officially Approved!&rdquo;):</strong>{" "}
+                  Once our team verifies your specs and payment, we&apos;ll send your official
+                  approval email with your private link to access your Registration Packet &amp; QR
+                  codes.
+                </li>
+                <li>
+                  <strong>Mid-June (Email #3 — June 15, 2027):</strong> You&apos;ll receive{" "}
                   <button
                     type="button"
                     onClick={() => setActiveTab("parade-pass")}
                     className="font-semibold text-[#0060f0] hover:underline"
                   >
-                    Email #2 (Your Lineup #, Parking Map, Printable Windshield Pass &amp; App Guide)
+                    Email #3 (Final Lineup #, Parking Map, 2-Page Print Packet &amp; App Guide)
                   </button>
                   .
                 </li>
@@ -323,6 +329,49 @@ export default function ArtifactsDemoClient({
                   .
                 </li>
               </ul>
+            </div>
+          </div>
+
+          {/* NEW Email #2: Officially Approved Email Preview */}
+          <div className="border-t-2 border-dashed border-slate-200 bg-emerald-50/40 px-6 py-6 sm:px-8">
+            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
+              <div className="border-b border-emerald-100 bg-emerald-50 px-5 py-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-extrabold uppercase tracking-wider text-emerald-800">
+                    Email #2 • &ldquo;Approved&rdquo; Email (Sent When Organizer Clicks Approve in NOC)
+                  </span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    Unlocks QR Packet Link
+                  </span>
+                </div>
+                <p className="mt-1.5 text-slate-600">
+                  <strong className="text-[#002040]">Subject:</strong> You&apos;re Officially Approved!
+                  Access Your Registration Packet &amp; QR Codes ({referenceId})
+                </p>
+              </div>
+              <div className="space-y-3 p-5 text-xs leading-relaxed text-slate-700">
+                <p className="text-sm font-extrabold text-[#002040]">
+                  Great news, {primaryName} — {entryName} is officially approved for the 2027 San
+                  Antonio Pride Night Parade!
+                </p>
+                <p>
+                  Your application, safety attestations, and fee status have been verified by Parade
+                  Operations. Use the private link below to view your registration packet, download
+                  your helper QR codes, and update your Day-Of Float Comms Lead anytime:
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("printable-pass")}
+                    className="rounded-lg bg-[#009040] px-4 py-2 font-bold text-white hover:bg-[#007a36]"
+                  >
+                    View My 2-Page Pass &amp; QR Codes →
+                  </button>
+                  <code className="text-[11px] font-semibold text-[#0060f0]">
+                    https://www.paradeone.com/participant/{demoToken}
+                  </code>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -495,107 +544,171 @@ export default function ArtifactsDemoClient({
               </button>
             </div>
           </div>
+
+          {/* NEW Email #2: Officially Approved Email Preview */}
+          <div className="border-t-2 border-dashed border-slate-200 bg-emerald-50/40 px-6 py-6 sm:px-8">
+            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
+              <div className="border-b border-emerald-100 bg-emerald-50 px-5 py-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-extrabold uppercase tracking-wider text-emerald-800">
+                    Email #2 • &ldquo;Approved&rdquo; Email (Sent When Organizer Clicks Approve in NOC)
+                  </span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    Unlocks QR Packet Link
+                  </span>
+                </div>
+                <p className="mt-1.5 text-slate-600">
+                  <strong className="text-[#002040]">Subject:</strong> You&apos;re Officially Approved!
+                  Access Your Registration Packet &amp; QR Codes ({referenceId})
+                </p>
+              </div>
+              <div className="space-y-3 p-5 text-xs leading-relaxed text-slate-700">
+                <p className="text-sm font-extrabold text-[#002040]">
+                  Great news, {primaryName} — {entryName} is officially approved for the 2027 San
+                  Antonio Pride Night Parade!
+                </p>
+                <p>
+                  Your application, safety attestations, and fee status have been verified by Parade
+                  Operations. Use the private link below to view your registration packet, download
+                  your helper QR codes, and update your Day-Of Float Comms Lead anytime:
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("printable-pass")}
+                    className="rounded-lg bg-[#009040] px-4 py-2 font-bold text-white hover:bg-[#007a36]"
+                  >
+                    View My 2-Page Pass &amp; QR Codes →
+                  </button>
+                  <code className="text-[11px] font-semibold text-[#0060f0]">
+                    https://www.paradeone.com/participant/{demoToken}
+                  </code>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
       )}
 
-      {/* ================= TAB 3: PRINTABLE 1-PAGE WINDSHIELD PASS ================= */}
+      {/* ================= TAB 3: SEPARATED 2-PAGE PRINT PACKET ================= */}
       {activeTab === "printable-pass" && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-2xs print:hidden">
             <p className="text-xs text-slate-600">
-              <strong className="text-[#002040]">1-Page Dashboard Pass:</strong> Designed to print
-              on standard US Letter paper and sit inside the tow truck windshield during load-in.
+              <strong className="text-[#002040]">2-Page Separated Print Packet:</strong>{" "}
+              <strong>Page 1</strong> sits on the windshield for SAPD/SAFD (zero QR codes or phone
+              numbers exposed to the street). <strong>Page 2</strong> stays inside the glovebox for
+              the driver&apos;s helper to scan QR codes!
             </p>
             <button
               type="button"
               onClick={() => window.print()}
               className="rounded-lg bg-[#009040] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#007a36]"
             >
-              Print Windshield Pass
+              Print 2-Page Packet
             </button>
           </div>
 
-          <section className="mx-auto max-w-2xl overflow-hidden rounded-2xl border-4 border-[#002040] bg-white shadow-md print:max-w-none print:rounded-none print:shadow-none">
-            <div
-              className="h-3 w-full"
-              style={{
-                background:
-                  "linear-gradient(90deg, #f01030 0%, #f06000 20%, #f09000 40%, #009040 60%, #0060f0 80%, #6000f0 100%)",
-              }}
-            />
-            <div className="p-6 sm:p-8">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-200 pb-5">
-                <div>
-                  <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#6000f0]">
-                    San Antonio Pride Night Parade 2027
-                  </p>
-                  <p className="mt-1 text-5xl font-black tracking-tight text-[#002040]">#B-14</p>
-                  <p className="mt-1 text-lg font-extrabold text-[#002040]">{entryName}</p>
-                  <p className="text-xs text-slate-500">Ref: {referenceId} • {lengthFt} ft × {heightFt} ft</p>
-                </div>
-                <div className="space-y-2 text-right">
-                  <span className="inline-block rounded-lg bg-[#009040] px-4 py-2 text-sm font-black uppercase tracking-wider text-white">
-                    DIV B • GATE B
+          {/* PAGE 1: LANDSCAPE WINDSHIELD DASH PLACARD (ZERO QR CODES!) */}
+          <section className="mx-auto max-w-3xl overflow-hidden rounded-2xl border-4 border-[#002040] bg-white shadow-md print:max-w-none print:rounded-none print:shadow-none">
+            <div className="bg-[#009040] px-6 py-4 text-center text-white">
+              <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-emerald-100">
+                Page 1 of 2 • Place Landscape Inside Front Windshield (For SAPD &amp; Gate Officers)
+              </p>
+              <p className="mt-1 text-xl font-black tracking-wide sm:text-2xl">
+                DIVISION B • ENTER GATE B (BELKNAP &amp; W. DEWEY)
+              </p>
+            </div>
+            <div className="px-6 py-8 text-center sm:px-10">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">
+                San Antonio Pride Night Parade 2027
+              </p>
+              <p className="mt-2 text-7xl font-black tracking-tight text-[#002040] sm:text-8xl">
+                #B-14
+              </p>
+              <p className="mt-3 text-xl font-extrabold text-[#002040] sm:text-2xl">{entryName}</p>
+              <p className="mt-1 text-xs font-semibold text-slate-500">
+                Ref: {referenceId} • {lengthFt} ft Long × {heightFt} ft High
+              </p>
+
+              {/* High-Visibility SAFD / Height Safety Tags (Only Shown If Applicable) */}
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                {needsHeightSpotter && (
+                  <span className="rounded-xl border-2 border-amber-500 bg-amber-300 px-4 py-2 text-sm font-black uppercase tracking-wide text-[#002040]">
+                    ⚠️ HEIGHT {heightFt} FT — OVERHEAD SPOTTER
                   </span>
-                  {needsHeightSpotter && (
-                    <div>
-                      <span className="inline-block rounded-lg bg-amber-400 px-3 py-1 text-[11px] font-black uppercase text-[#002040]">
-                        Height {heightFt} ft • Spotter
-                      </span>
-                    </div>
-                  )}
-                </div>
+                )}
+                <span className="rounded-xl border-2 border-amber-500 bg-amber-100 px-4 py-2 text-sm font-black uppercase tracking-wide text-[#002040]">
+                  🔥 GENERATOR — 2 EXTINGUISHERS
+                </span>
               </div>
 
-              {/* Gate + Neighbor Sandwich */}
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border-2 border-[#002040] bg-slate-50 p-3.5 text-xs">
+              <p className="mt-6 border-t border-slate-200 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                No Private QR Codes or Phone Numbers on This Windshield Placard • Keep Page 2 Inside Cab
+              </p>
+            </div>
+          </section>
+
+          {/* PAGE 2: IN-THE-GLOVEBOX HELPER QUICK-START & QR SHEET */}
+          <section className="mx-auto max-w-3xl overflow-hidden rounded-2xl border-2 border-slate-300 bg-white shadow-sm print:break-before-page print:max-w-none print:rounded-none print:shadow-none">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#002040] px-6 py-3.5 text-white">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">
+                  Page 2 of 2 • Keep Inside Glovebox / With Non-Driving Float Helper
+                </p>
+                <p className="text-base font-extrabold">
+                  Helper QR Codes, Staging Directions &amp; Lineup Neighbors — #B-14
+                </p>
+              </div>
+              <span className="rounded-lg bg-white/10 px-3 py-1 font-mono text-xs font-bold">
+                PRIVATE TOKEN
+              </span>
+            </div>
+
+            <div className="p-6 sm:p-8">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
                   <p className="font-black uppercase tracking-wider text-[#002040]">
-                    Gate Entry
+                    Gate Entry Directions
                   </p>
                   <p className="mt-1 text-sm font-bold text-[#002040]">
-                    Belknap Pl &amp; W. Dewey Pl
+                    Enter Gate B: Belknap Pl &amp; W. Dewey Pl
                   </p>
                   <p className="mt-1 font-semibold text-rose-700">
-                    DO NOT enter via Ashby Pl (SAPD Barricade)
+                    DO NOT follow Google Maps up Ashby Pl (SAPD Barricade)
                   </p>
                 </div>
-                <div className="rounded-xl border-2 border-[#002040] bg-slate-50 p-3.5 text-xs">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
                   <p className="font-black uppercase tracking-wider text-[#002040]">
-                    Lineup Neighbors
+                    Lineup Neighbor Sandwich
                   </p>
-                  <p className="mt-1 font-bold text-[#002040]">Behind: #B-13 (SA Youth Alliance)</p>
-                  <p className="mt-0.5 font-bold text-[#002040]">Ahead of: #B-15 (Alamo City Band)</p>
+                  <p className="mt-1 font-bold text-[#002040]">Park BEHIND: #B-13 (SA Youth Alliance)</p>
+                  <p className="mt-0.5 font-bold text-[#002040]">Park AHEAD OF: #B-15 (Alamo City Band)</p>
                 </div>
               </div>
 
-              {/* Oversized QRs */}
-              <div className="mt-6 flex flex-wrap items-center justify-around gap-5 rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+              <div className="mt-5 flex flex-wrap items-center justify-around gap-5 rounded-xl border border-slate-200 bg-slate-50/70 p-5">
                 <PlaceholderQr
                   size={150}
-                  label="1. Parade Pass & Check-In"
-                  caption="Scan with phone camera for live map, alerts & check-in."
+                  label="QR #1: Parade Pass & Check-In"
+                  caption="Scan with helper phone for staging mini-map, auto check-in & Night-Mode orders."
                 />
                 <PlaceholderQr
                   size={150}
-                  label="2. Traccar GPS Setup"
-                  caption="Scan after installing free Traccar Client app."
+                  label="QR #2: Traccar GPS Setup"
+                  caption="Scan after installing free Traccar Client for background GPS tracking."
                 />
               </div>
 
-              {/* Footer Safety Strip */}
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-slate-200 pt-4 text-xs text-slate-600">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 text-xs text-slate-600">
                 <p>
                   <strong className="text-[#002040]">Day-Of Helper:</strong> {commsName} • {commsPhone}
+                  <span className="ml-2 text-slate-400">(Swap helper anytime by scanning QR #1!)</span>
                 </p>
                 <p className="font-bold text-[#002040]">
-                  Parade Help Line:{" "}
-                  <span className="font-mono">[TBD: (210) 555-XXXX]</span>
+                  Parade Help Line: <span className="font-mono">[TBD: (210) 555-XXXX]</span>
                 </p>
               </div>
-              <p className="mt-2 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                City Ch. 19: No Throwing Objects • SAFD: 2A:10B:C Extinguisher Accessible • Step-Off 9:00 PM
-              </p>
             </div>
           </section>
         </div>
@@ -748,6 +861,49 @@ export default function ArtifactsDemoClient({
                 </span>
                 .
               </p>
+            </div>
+          </div>
+
+          {/* NEW Email #2: Officially Approved Email Preview */}
+          <div className="border-t-2 border-dashed border-slate-200 bg-emerald-50/40 px-6 py-6 sm:px-8">
+            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
+              <div className="border-b border-emerald-100 bg-emerald-50 px-5 py-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-extrabold uppercase tracking-wider text-emerald-800">
+                    Email #2 • &ldquo;Approved&rdquo; Email (Sent When Organizer Clicks Approve in NOC)
+                  </span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    Unlocks QR Packet Link
+                  </span>
+                </div>
+                <p className="mt-1.5 text-slate-600">
+                  <strong className="text-[#002040]">Subject:</strong> You&apos;re Officially Approved!
+                  Access Your Registration Packet &amp; QR Codes ({referenceId})
+                </p>
+              </div>
+              <div className="space-y-3 p-5 text-xs leading-relaxed text-slate-700">
+                <p className="text-sm font-extrabold text-[#002040]">
+                  Great news, {primaryName} — {entryName} is officially approved for the 2027 San
+                  Antonio Pride Night Parade!
+                </p>
+                <p>
+                  Your application, safety attestations, and fee status have been verified by Parade
+                  Operations. Use the private link below to view your registration packet, download
+                  your helper QR codes, and update your Day-Of Float Comms Lead anytime:
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("printable-pass")}
+                    className="rounded-lg bg-[#009040] px-4 py-2 font-bold text-white hover:bg-[#007a36]"
+                  >
+                    View My 2-Page Pass &amp; QR Codes →
+                  </button>
+                  <code className="text-[11px] font-semibold text-[#0060f0]">
+                    https://www.paradeone.com/participant/{demoToken}
+                  </code>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -1245,6 +1401,49 @@ export default function ArtifactsDemoClient({
               </div>
             </div>
           </div>
+
+          {/* NEW Email #2: Officially Approved Email Preview */}
+          <div className="border-t-2 border-dashed border-slate-200 bg-emerald-50/40 px-6 py-6 sm:px-8">
+            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
+              <div className="border-b border-emerald-100 bg-emerald-50 px-5 py-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-extrabold uppercase tracking-wider text-emerald-800">
+                    Email #2 • &ldquo;Approved&rdquo; Email (Sent When Organizer Clicks Approve in NOC)
+                  </span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    Unlocks QR Packet Link
+                  </span>
+                </div>
+                <p className="mt-1.5 text-slate-600">
+                  <strong className="text-[#002040]">Subject:</strong> You&apos;re Officially Approved!
+                  Access Your Registration Packet &amp; QR Codes ({referenceId})
+                </p>
+              </div>
+              <div className="space-y-3 p-5 text-xs leading-relaxed text-slate-700">
+                <p className="text-sm font-extrabold text-[#002040]">
+                  Great news, {primaryName} — {entryName} is officially approved for the 2027 San
+                  Antonio Pride Night Parade!
+                </p>
+                <p>
+                  Your application, safety attestations, and fee status have been verified by Parade
+                  Operations. Use the private link below to view your registration packet, download
+                  your helper QR codes, and update your Day-Of Float Comms Lead anytime:
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("printable-pass")}
+                    className="rounded-lg bg-[#009040] px-4 py-2 font-bold text-white hover:bg-[#007a36]"
+                  >
+                    View My 2-Page Pass &amp; QR Codes →
+                  </button>
+                  <code className="text-[11px] font-semibold text-[#0060f0]">
+                    https://www.paradeone.com/participant/{demoToken}
+                  </code>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
       )}
 
@@ -1321,6 +1520,49 @@ export default function ArtifactsDemoClient({
               >
                 ← Return to Registration Form Demo
               </Link>
+            </div>
+          </div>
+
+          {/* NEW Email #2: Officially Approved Email Preview */}
+          <div className="border-t-2 border-dashed border-slate-200 bg-emerald-50/40 px-6 py-6 sm:px-8">
+            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
+              <div className="border-b border-emerald-100 bg-emerald-50 px-5 py-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-extrabold uppercase tracking-wider text-emerald-800">
+                    Email #2 • &ldquo;Approved&rdquo; Email (Sent When Organizer Clicks Approve in NOC)
+                  </span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    Unlocks QR Packet Link
+                  </span>
+                </div>
+                <p className="mt-1.5 text-slate-600">
+                  <strong className="text-[#002040]">Subject:</strong> You&apos;re Officially Approved!
+                  Access Your Registration Packet &amp; QR Codes ({referenceId})
+                </p>
+              </div>
+              <div className="space-y-3 p-5 text-xs leading-relaxed text-slate-700">
+                <p className="text-sm font-extrabold text-[#002040]">
+                  Great news, {primaryName} — {entryName} is officially approved for the 2027 San
+                  Antonio Pride Night Parade!
+                </p>
+                <p>
+                  Your application, safety attestations, and fee status have been verified by Parade
+                  Operations. Use the private link below to view your registration packet, download
+                  your helper QR codes, and update your Day-Of Float Comms Lead anytime:
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("printable-pass")}
+                    className="rounded-lg bg-[#009040] px-4 py-2 font-bold text-white hover:bg-[#007a36]"
+                  >
+                    View My 2-Page Pass &amp; QR Codes →
+                  </button>
+                  <code className="text-[11px] font-semibold text-[#0060f0]">
+                    https://www.paradeone.com/participant/{demoToken}
+                  </code>
+                </div>
+              </div>
             </div>
           </div>
         </section>

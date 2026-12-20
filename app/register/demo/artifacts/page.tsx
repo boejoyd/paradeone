@@ -71,12 +71,20 @@ export default async function DemoArtifactsPage({ searchParams }: ArtifactsPageP
             </div>
           </div>
 
-          <Link
-            href="/register/demo"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-[#002040] shadow-2xs transition hover:bg-slate-50"
-          >
-            ← Back to Registration Form
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/register/demo/noc"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#002040] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#003366]"
+            >
+              NOC &amp; Staging Map Demo →
+            </Link>
+            <Link
+              href="/register/demo"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-[#002040] shadow-2xs transition hover:bg-slate-50"
+            >
+              ← Back to Registration Form
+            </Link>
+          </div>
         </div>
       </header>
 

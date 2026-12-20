@@ -146,6 +146,18 @@ export default function RegistrationDemoPage() {
             >
               SMS Alert Timeline
             </Link>
+            <Link
+              href="/register/demo/noc"
+              className="rounded-lg bg-[#002040] px-3 py-1 font-bold text-white shadow-2xs transition hover:bg-[#003366]"
+            >
+              NOC &amp; Monopoly Staging Map Demo →
+            </Link>
+            <Link
+              href="/register/demo/noc?readonly=1"
+              className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-bold text-emerald-800 shadow-2xs transition hover:bg-emerald-100"
+            >
+              Read-Only Board Map
+            </Link>
           </div>
         </div>
       </div>
