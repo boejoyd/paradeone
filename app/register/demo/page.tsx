@@ -66,26 +66,45 @@ export default function RegistrationDemoPage() {
           <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#002040] sm:text-3xl">
             San Antonio Pride Night Parade — 2027
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
-            Complete your float, vehicle, or marching group registration below. Once submitted,
-            you&apos;ll receive your downloadable signed Texas Waiver PDF and a private Parade Pass
-            Readiness link for parade-night staging and alerts.
+          <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-slate-600">
+            Register your float, vehicle, or marching group for the{" "}
+            <strong className="text-[#002040]">June 2027 San Antonio Pride Night Parade</strong>.
+            The evening kicks off with the{" "}
+            <strong className="text-[#002040]">8:30 PM High Heel Race</strong>, followed by the
+            main parade step-off at <strong className="text-[#002040]">9:00 PM</strong> down{" "}
+            <strong className="text-[#002040]">N. Main Ave</strong> from San Antonio College (SAC)
+            staging past Crockett Park to Lexington Ave.
           </p>
 
-          {/* Clean Event Fact Pills */}
-          <div className="mt-5 flex flex-wrap gap-2.5 text-xs font-semibold text-[#002040]">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 shadow-xs">
-              <span className="h-2 w-2 rounded-full bg-[#f01030]" />
-              June 2027 • 8:30 PM High Heel Race / 9:00 PM Step-Off
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 shadow-xs">
-              <span className="h-2 w-2 rounded-full bg-[#0060f0]" />
-              N. Main Ave (SAC Staging → Crockett Park → Lexington)
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 shadow-xs">
-              <span className="h-2 w-2 rounded-full bg-[#009040]" />
-              ~135–160 Entrants • 6 SAC Divisions
-            </span>
+          {/* What Happens Next — Clear 3-Step Process */}
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#0060f0]">
+                1. Submit &amp; Sign Today
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Complete this form and e-sign the Texas Liability Waiver to immediately download
+                your signed Waiver PDF and receive your confirmation email.
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#6000f0]">
+                2. Review &amp; Division Assignment
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Parade Operations reviews your vehicle specs and safety attestations, then assigns
+                your SAC Staging Division and official Lineup Number prior to parade week.
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#009040]">
+                3. Parade Night Check-In &amp; Alerts
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Use your private Parade Pass link to update your Day-Of Helper anytime, self
+                check-in via GPS at SAC staging, and receive live route pacing alerts.
+              </p>
+            </div>
           </div>
         </div>
       </div>

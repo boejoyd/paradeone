@@ -19,14 +19,6 @@ type SubmittedDemoRecord = DemoWaiverPdfPayload & {
 
 const NON_MOTORIZED_VEHICLES = new Set(["walking_group", "bicycle"]);
 
-const ALLOWED_COI_TYPES = new Set([
-  "application/pdf",
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-]);
-const MAX_COI_BYTES = 10 * 1024 * 1024; // 10 MB
-
 const INPUT_CLASS =
   "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#002040] placeholder:text-slate-400 shadow-xs transition focus:border-[#0060f0] focus:ring-2 focus:ring-[#0060f0]/15 focus:outline-none";
 
@@ -79,8 +71,6 @@ export default function RegistrationDemoClient() {
   const [safdExtinguisherAck, setSafdExtinguisherAck] = useState(false);
   const [safdGeneratorAck, setSafdGeneratorAck] = useState(false);
   const [txAutoInsuranceAck, setTxAutoInsuranceAck] = useState(false);
-  const [coiFileName, setCoiFileName] = useState("");
-  const [coiError, setCoiError] = useState("");
 
   // Section 4: Standalone Texas Fair Notice Waiver & E-Sign
   const [uetaConsent, setUetaConsent] = useState(false);
@@ -145,28 +135,6 @@ export default function RegistrationDemoClient() {
     Number(section4Ready);
   const progressPct = Math.round((completedSections / 4) * 100);
 
-  function handleCoiFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    setCoiError("");
-    if (!file) {
-      setCoiFileName("");
-      return;
-    }
-    if (!ALLOWED_COI_TYPES.has(file.type)) {
-      setCoiFileName("");
-      setCoiError("Unsupported file type. Please upload a PDF, PNG, JPEG, or WebP file.");
-      e.target.value = "";
-      return;
-    }
-    if (file.size > MAX_COI_BYTES) {
-      setCoiFileName("");
-      setCoiError("File exceeds the 10 MB limit. Please upload a smaller PDF or image.");
-      e.target.value = "";
-      return;
-    }
-    setCoiFileName(file.name);
-  }
-
   function autoFillSample() {
     setEntryName("Pride Center San Antonio — Illuminated Float");
     setEntryCategory("float");
@@ -192,7 +160,6 @@ export default function RegistrationDemoClient() {
     setSafdExtinguisherAck(true);
     setSafdGeneratorAck(true);
     setTxAutoInsuranceAck(true);
-    setCoiError("");
     setUetaConsent(true);
     setSignerName("Maria Gonzalez");
     setAcceptPlatformTerms(true);
@@ -396,7 +363,6 @@ export default function RegistrationDemoClient() {
         safd_fire_attested: isMotorized ? true : "not_applicable_non_motorized",
         safd_generator_2nd_extinguisher: submitted.hasGenerator ? true : "not_applicable",
         tx_ch601_insurance_attested: isMotorized ? true : "not_applicable_non_motorized",
-        coi_uploaded: coiFileName || null,
         texas_fair_notice_waiver_signed: true,
         waiver_signed_at: submitted.signedAtIso,
       },
@@ -508,15 +474,9 @@ export default function RegistrationDemoClient() {
                 <span className="font-medium text-slate-700">City &amp; SAFD Attestations</span>
                 <span className="font-bold text-emerald-700">Complete ✓</span>
               </div>
-              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
-                <span className="font-medium text-slate-700">Certificate of Insurance (COI)</span>
-                <span
-                  className={
-                    coiFileName ? "font-bold text-emerald-700" : "font-bold text-amber-700"
-                  }
-                >
-                  {coiFileName ? "Attached ✓" : "Upload Pending"}
-                </span>
+              <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-xs">
+                <span className="font-medium text-slate-700">Day-Of Float Comms Lead</span>
+                <span className="font-bold text-emerald-700">Assigned ✓</span>
               </div>
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
                 <span className="font-medium text-slate-700">SAC Division &amp; Lineup #</span>
@@ -646,7 +606,9 @@ export default function RegistrationDemoClient() {
           <div>
             <p className="text-sm font-bold text-[#002040]">Application Progress</p>
             <p className="text-xs text-slate-500">
-              Complete all 4 sections below — estimated time 4 minutes.
+              Complete all 4 sections below (estimated time 4 minutes). Fields marked with{" "}
+              <span className="font-bold text-[#f01030]">*</span> are required by law, City/SAFD
+              rules, or parade operations.
             </p>
           </div>
           <button
@@ -841,7 +803,7 @@ export default function RegistrationDemoClient() {
               </label>
 
               <label className="block text-xs font-semibold text-[#002040]">
-                Max Width (ft)
+                Max Width (ft) <span className="font-normal text-slate-400">(Optional)</span>
                 <input
                   type="number"
                   min={1}
@@ -887,8 +849,19 @@ export default function RegistrationDemoClient() {
 
           {/* Night Parade & NOC Operational Flags */}
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Parade-Night Operations Flags
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Parade-Night Operations Flags
+              </p>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                Optional — Check all that apply
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Leave unchecked if none apply to your entry. Selecting{" "}
+              <strong className="text-[#002040]">Generator</strong> or{" "}
+              <strong className="text-[#002040]">Minors</strong> unlocks required safety
+              confirmations.
             </p>
             <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
               <label
@@ -989,10 +962,13 @@ export default function RegistrationDemoClient() {
                   className="mt-0.5 h-4 w-4 shrink-0 rounded accent-amber-600"
                 />
                 <span>
-                  <strong>Minor Safety &amp; Parent Waiver Confirmation:</strong> I confirm adult
-                  chaperones will supervise all minors on/around our entry and that individual
-                  parent/guardian waivers will be collected separately prior to staging (required
-                  under Texas law, <em>Munoz v. II Jaz Inc.</em>).
+                  <strong className="text-[#002040]">
+                    Minor Safety &amp; Parent Waiver Confirmation{" "}
+                    <span className="text-[#f01030]">*</span>
+                  </strong>{" "}
+                  — I confirm adult chaperones will supervise all minors on/around our entry and
+                  that individual parent/guardian waivers will be collected separately prior to
+                  staging (required under Texas law, <em>Munoz v. II Jaz Inc.</em>).
                 </span>
               </label>
             )}
@@ -1045,9 +1021,14 @@ export default function RegistrationDemoClient() {
         <div className="space-y-5 p-6">
           {/* Primary Contact */}
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Primary Organization Contact (Official Receipts &amp; Waivers)
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Primary Organization Contact (Official Receipts &amp; Waivers)
+              </p>
+              <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#f01030]">
+                Required
+              </span>
+            </div>
             <div className="mt-3 grid gap-4 sm:grid-cols-3">
               <label className="block text-xs font-semibold text-[#002040]">
                 Full Name <span className="text-[#f01030]">*</span>
@@ -1087,9 +1068,14 @@ export default function RegistrationDemoClient() {
           {/* Day-Of Float Comms Lead */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                Day-Of Float Comms Lead (Non-Driving Helper on the Float)
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Day-Of Float Comms Lead (Non-Driving Helper on the Float)
+                </p>
+                <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#f01030]">
+                  Required
+                </span>
+              </div>
               <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0060f0]">
                 <input
                   type="checkbox"
@@ -1141,9 +1127,14 @@ export default function RegistrationDemoClient() {
               className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[#0060f0]"
             />
             <span>
-              <strong className="text-[#002040]">
-                Optional: Opt in to Parade-Day Operational SMS Alerts (Twilio 10DLC Compliant)
-              </strong>
+              <span className="flex flex-wrap items-center gap-2">
+                <strong className="text-[#002040]">
+                  Opt in to Parade-Day Operational SMS Alerts (Twilio 10DLC Compliant)
+                </strong>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                  Optional
+                </span>
+              </span>
               <span className="mt-1 block leading-relaxed text-slate-500">
                 By checking this box, I agree to receive non-marketing parade staging, pacing, and
                 safety SMS alerts from ParadeOne on behalf of San Antonio Pride. Msg frequency
@@ -1179,7 +1170,8 @@ export default function RegistrationDemoClient() {
                 City of San Antonio &amp; SAFD Safety Rules
               </h2>
               <p className="text-xs text-slate-500">
-                Required municipal parade ordinance and fire-safety attestations.
+                All attestations shown below are required by City of San Antonio ordinance, SAFD
+                Fire Code, or Texas law.
               </p>
             </div>
           </div>
@@ -1302,29 +1294,6 @@ export default function RegistrationDemoClient() {
                   </span>
                 </span>
               </label>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
-                <label className="block text-xs font-bold text-[#002040]">
-                  Optional: Upload Certificate of Insurance (COI)
-                  <span className="ml-2 font-normal text-slate-500">
-                    (PDF, PNG, JPEG, or WebP • max 10 MB — or upload later via Parade Pass)
-                  </span>
-                  <input
-                    type="file"
-                    accept="application/pdf,image/png,image/jpeg,image/webp"
-                    onChange={handleCoiFileChange}
-                    className="mt-2.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#002040] file:px-3.5 file:py-2 file:text-xs font-semibold file:font-bold file:text-white hover:file:bg-[#003366]"
-                  />
-                </label>
-                {coiError && (
-                  <p className="mt-2 text-xs font-semibold text-rose-700">{coiError}</p>
-                )}
-                {coiFileName && (
-                  <p className="mt-2 text-xs font-semibold text-emerald-700">
-                    ✓ Selected (demo only): {coiFileName}
-                  </p>
-                )}
-              </div>
             </>
           )}
         </div>
@@ -1362,24 +1331,25 @@ export default function RegistrationDemoClient() {
 
         <div className="space-y-5 p-6">
           {/* Plain-English Quick Summary */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs text-slate-600">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-5 text-[13px] leading-relaxed text-slate-700">
             <p className="font-bold text-[#002040]">
               Plain-English Summary (full Texas Fair Notice legal text below):
             </p>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
+            <ul className="mt-3 list-disc space-y-2.5 pl-5">
               <li>
-                <strong className="text-[#002040]">Release &amp; Indemnification:</strong> Releases
-                Pride San Antonio, City of San Antonio, and ParadeOne LLC from ordinary-negligence
-                claims arising from your entry&apos;s participation.
+                <strong className="text-[#002040]">Release &amp; Indemnification:</strong>{" "}
+                Releases Pride San Antonio, City of San Antonio, and ParadeOne LLC from
+                ordinary-negligence claims arising from your entry&apos;s participation.
               </li>
               <li>
-                <strong className="text-[#002040]">Authority &amp; Minors:</strong> You confirm you
-                are authorized to sign for your organization (parents/guardians of minors must sign
-                individual minor waivers separately).
+                <strong className="text-[#002040]">Authority &amp; Minors:</strong>{" "}
+                You confirm you are authorized to sign for your organization (parents or legal
+                guardians of minors must sign individual minor waivers separately).
               </li>
               <li>
-                <strong className="text-[#002040]">Texas UETA E-Sign:</strong> Your drawn signature
-                and timestamp are embedded into a downloadable PDF receipt.
+                <strong className="text-[#002040]">Texas UETA E-Sign:</strong>{" "}
+                Your drawn signature and timestamp are embedded directly into a downloadable PDF
+                receipt.
               </li>
             </ul>
           </div>
@@ -1491,7 +1461,7 @@ export default function RegistrationDemoClient() {
         </p>
         <button
           type="submit"
-          className="w-full shrink-0 rounded-xl bg-[#002040] px-7 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#003366] sm:w-auto"
+          className="w-full shrink-0 rounded-xl bg-[#009040] px-7 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#007a36] sm:w-auto"
         >
           Complete Demo Registration →
         </button>
