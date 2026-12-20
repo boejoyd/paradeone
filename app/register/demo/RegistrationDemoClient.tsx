@@ -459,7 +459,7 @@ export default function RegistrationDemoClient() {
                   { view: "parade-pass", label: "Pass & Parking Email", cls: "bg-[#6000f0] text-white hover:bg-[#5000cc]" },
                   { view: "printable-pass", label: "Printable Windshield Pass", cls: "bg-[#009040] text-white hover:bg-[#007a36]" },
                   { view: "app-guide", label: "App & Check-In Guide", cls: "border border-slate-300 bg-white text-[#002040] hover:bg-slate-50" },
-                  { view: "night-cockpit", label: "Night-Mode App Preview", cls: "border border-slate-300 bg-white text-[#002040] hover:bg-slate-50" },
+                  { view: "night-cockpit", label: "PWA Check-In & Cockpit", cls: "border border-slate-300 bg-white text-[#002040] hover:bg-slate-50" },
                   { view: "sms-timeline", label: "SMS Alert Timeline", cls: "border border-slate-300 bg-white text-[#002040] hover:bg-slate-50" },
                 ].map((item) => {
                   const qs = new URLSearchParams({

@@ -138,7 +138,7 @@ export default function RegistrationDemoPage() {
               href="/register/demo/artifacts?view=night-cockpit"
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-[#002040] shadow-2xs transition hover:border-[#002040]/40 hover:bg-slate-100"
             >
-              Night-Mode Cockpit
+              PWA Check-In &amp; Cockpit
             </Link>
             <Link
               href="/register/demo/artifacts?view=sms-timeline"
