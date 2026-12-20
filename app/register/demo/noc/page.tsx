@@ -17,12 +17,15 @@ export default async function NocDemoPage({ searchParams }: NocPageProps) {
   const initialMode = params.mode === "live" ? "live" : "prep";
   const initialPrepTab =
     typeof params.tab === "string" ? params.tab : "staging";
+  const initialLiveTab =
+    params.livetab === "map" || params.livetab === "comms" ? params.livetab : "map";
 
   return (
     <NocDemoClient
       initialMode={initialMode}
       initialReadOnly={initialReadOnly}
       initialPrepTab={initialPrepTab}
+      initialLiveTab={initialLiveTab}
     />
   );
 }

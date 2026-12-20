@@ -4,11 +4,13 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { INITIAL_DEMO_FLOATS } from "./mockFloatsData";
+import LiveParadeMap from "./LiveParadeMap";
 import MonopolyStagingMap from "./MonopolyStagingMap";
 import {
   DIVISIONS,
   DIVISION_MAP,
   formatParadeNumber,
+  getStagedCoord,
   type CommandColor,
   type CommandModifier,
   type DemoFloatEntry,
@@ -25,6 +27,7 @@ type Props = {
   initialMode: "prep" | "live";
   initialReadOnly: boolean;
   initialPrepTab: string;
+  initialLiveTab?: LiveTab;
 };
 
 const VALID_PREP_TABS = new Set<string>(["event", "intake", "lineup", "staging", "dispatch"]);
@@ -38,6 +41,7 @@ export default function NocDemoClient({
   initialMode,
   initialReadOnly,
   initialPrepTab,
+  initialLiveTab = "map",
 }: Props) {
   const [floats, setFloats] = useState<DemoFloatEntry[]>(INITIAL_DEMO_FLOATS);
   const [mode, setMode] = useState<"prep" | "live">(initialMode);
@@ -45,7 +49,7 @@ export default function NocDemoClient({
   const [prepTab, setPrepTab] = useState<PrepTab>(
     (VALID_PREP_TABS.has(initialPrepTab) ? initialPrepTab : "staging") as PrepTab
   );
-  const [liveTab, setLiveTab] = useState<LiveTab>("floats");
+  const [liveTab, setLiveTab] = useState<LiveTab>(initialLiveTab);
 
   // Numbering & Filters
   const [numberingScheme, setNumberingScheme] = useState<NumberingScheme>("div_prefix");
@@ -359,7 +363,7 @@ export default function NocDemoClient({
       if (cols.length < 5) continue;
       const div = (["A", "B", "C", "D", "E", "F"].includes(cols[1]) ? cols[1] : "E") as DivisionId;
       const vtype = (
-        ["float", "truck", "fire_truck", "motorcycle", "walking_group"].includes(cols[2])
+        ["police", "fire_truck", "float", "truck", "marching_band", "motorcycle", "walking_group"].includes(cols[2])
           ? cols[2]
           : "float"
       ) as VehicleType;
@@ -464,12 +468,11 @@ export default function NocDemoClient({
     });
   }, [activeFloats, archivedFloats, showArchived, divFilter, statusFilter, searchQuery]);
 
-  // Helper to compute auto-saved GPS lat/lng for a placed float
+  // Helper to compute exact real-world GPS lat/lng for a placed float
   function getAutoGps(entry: DemoFloatEntry): string {
     if (!entry.placedLaneId) return "Not placed on map yet";
-    const lane = DIVISION_MAP[entry.placedLaneId];
-    const lngShift = entry.laneOffsetFt * 0.0000031;
-    return `${lane.baseLat.toFixed(5)}, ${(lane.baseLng - lngShift).toFixed(5)}`;
+    const [lng, lat] = getStagedCoord(entry.placedLaneId, entry.laneOffsetFt);
+    return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
   }
 
   // Neighbor lookup
@@ -861,9 +864,11 @@ export default function NocDemoClient({
                             onChange={(e) => setManualVehicle(e.target.value as VehicleType)}
                             className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
                           >
-                            <option value="float">Float</option>
-                            <option value="fire_truck">Fire Truck</option>
+                            <option value="police">Police Escort Cruiser</option>
+                            <option value="fire_truck">Fire Truck / Apparatus</option>
+                            <option value="float">Illuminated Pride Float</option>
                             <option value="truck">Pickup / Convertible</option>
+                            <option value="marching_band">Marching Band</option>
                             <option value="motorcycle">Motorcycle Group</option>
                             <option value="walking_group">Walking Group</option>
                           </select>
@@ -1764,109 +1769,14 @@ export default function NocDemoClient({
               </div>
             )}
 
-            {/* LIVE TAB 2: LIVE ROUTE MAP + EXCEPTION RAIL */}
+            {/* LIVE TAB 2: REAL MAPBOX LIVE ROUTE MAP + REAL-TIME MOVING MONOPOLY TRUCKS */}
             {liveTab === "map" && (
-              <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-                <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-                  <p className="mb-3 text-xs font-extrabold text-white">
-                    Live Parade Route Corridor — N. Main Ave → Crockett Park → Lexington Ave → Euclid &amp; McCullough
-                  </p>
-                  <svg viewBox="0 0 700 320" className="w-full rounded-lg border border-slate-800 bg-[#070d19]">
-                    {/* Route Corridor Path */}
-                    <path
-                      d="M 60 65 L 480 65 Q 540 65 540 125 L 540 215 Q 540 265 480 265 L 180 265"
-                      fill="none"
-                      stroke="#1e293b"
-                      strokeWidth="26"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M 60 65 L 480 65 Q 540 65 540 125 L 540 215 Q 540 265 480 265 L 180 265"
-                      fill="none"
-                      stroke="#38bdf8"
-                      strokeOpacity="0.4"
-                      strokeWidth="3"
-                      strokeDasharray="8 6"
-                    />
-
-                    {/* Virtual Tripwire Labels */}
-                    <text x="60" y="34" fill="#86efac" fontSize="10" fontWeight="bold">SAC / W. Dewey Start</text>
-                    <text x="275" y="34" fill="#38bdf8" fontSize="10" fontWeight="bold">Crockett Park Midpoint</text>
-                    <text x="560" y="160" fill="#c084fc" fontSize="10" fontWeight="bold">Lexington Turn</text>
-                    <text x="150" y="302" fill="#facc15" fontSize="10" fontWeight="bold">Euclid &amp; McCullough Disband (90s Dwell Tripwire)</text>
-
-                    {/* Live Float Dots */}
-                    {activeFloats.slice(0, 14).map((f, idx) => {
-                      const t = idx / 13;
-                      let cx = 80 + t * 390;
-                      let cy = 65;
-                      if (idx >= 10) {
-                        cx = 540 - (idx - 10) * 90;
-                        cy = 265;
-                      } else if (idx >= 8) {
-                        cx = 540;
-                        cy = 120 + (idx - 8) * 75;
-                      }
-                      const fill = f.helpAlert
-                        ? "#f43f5e"
-                        : f.commandColor === "red"
-                          ? "#dc2626"
-                          : f.commandModifier === "slower"
-                            ? "#f59e0b"
-                            : "#22c55e";
-                      return (
-                        <g
-                          key={f.id}
-                          onClick={() => setSelectedFloatId(f.id)}
-                          className="cursor-pointer"
-                        >
-                          <circle cx={cx} cy={cy} r={f.helpAlert ? 11 : 7} fill={fill} stroke="#fff" strokeWidth={1.5} />
-                          <text x={cx} y={cy - 12} fill="#e2e8f0" fontSize="8" fontWeight="bold" textAnchor="middle">
-                            {f.paradeNumber}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </svg>
-                </div>
-
-                {/* Exception Rail */}
-                <aside className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs">
-                  <p className="font-extrabold uppercase tracking-wider text-rose-400">
-                    Manage-by-Exception Rail
-                  </p>
-                  {activeFloats
-                    .filter((f) => f.helpAlert || f.commandColor === "red" || !f.acked || !f.checkedIn)
-                    .map((f) => (
-                      <div
-                        key={f.id}
-                        onClick={() => {
-                          setSelectedFloatId(f.id);
-                          setLiveTab("floats");
-                        }}
-                        className="cursor-pointer rounded-lg border border-slate-700 bg-slate-950 p-3 hover:border-sky-400"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-extrabold text-white">
-                            {f.paradeNumber} • {f.entryName}
-                          </span>
-                          <span className="rounded bg-rose-600/25 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
-                            {f.helpAlert
-                              ? "NEED HELP"
-                              : f.commandColor === "red"
-                                ? "HELD"
-                                : !f.checkedIn
-                                  ? "UNCHECKED"
-                                  : "UNACKED"}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-[11px] text-slate-400">
-                          {f.helpMessage || `Helper: ${f.commsName} • Tap to command`}
-                        </p>
-                      </div>
-                    ))}
-                </aside>
-              </div>
+              <LiveParadeMap
+                floats={floats}
+                selectedFloatId={selectedFloatId}
+                onSelectFloat={setSelectedFloatId}
+                onSendCommand={sendCommand}
+              />
             )}
 
             {/* LIVE TAB 3: COMMS & BROADCASTS */}
