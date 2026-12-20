@@ -447,6 +447,45 @@ export default function RegistrationDemoClient() {
                 https://www.paradeone.com/participant/{submitted.demoToken}
               </p>
             </div>
+
+            {/* Personalized Demo Artifact Links */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+              <p className="text-xs font-bold text-[#002040]">
+                Explore Sample Post-Registration Artifacts for {submitted.entryName}:
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2 text-xs">
+                {[
+                  { view: "confirmation", label: "Full Confirmation Email", cls: "bg-[#0060f0] text-white hover:bg-[#0050cc]" },
+                  { view: "parade-pass", label: "Pass & Parking Email", cls: "bg-[#6000f0] text-white hover:bg-[#5000cc]" },
+                  { view: "printable-pass", label: "Printable Windshield Pass", cls: "bg-[#009040] text-white hover:bg-[#007a36]" },
+                  { view: "app-guide", label: "App & Check-In Guide", cls: "border border-slate-300 bg-white text-[#002040] hover:bg-slate-50" },
+                  { view: "night-cockpit", label: "Night-Mode App Preview", cls: "border border-slate-300 bg-white text-[#002040] hover:bg-slate-50" },
+                  { view: "sms-timeline", label: "SMS Alert Timeline", cls: "border border-slate-300 bg-white text-[#002040] hover:bg-slate-50" },
+                ].map((item) => {
+                  const qs = new URLSearchParams({
+                    view: item.view,
+                    entry: submitted.entryName,
+                    ref: submitted.referenceId,
+                    primary: submitted.primaryName,
+                    email: submitted.primaryEmail,
+                    comms: submitted.commsName,
+                    phone: submitted.commsPhone,
+                    height: submitted.heightFeet,
+                    length: submitted.lengthFeet,
+                    token: submitted.demoToken,
+                  });
+                  return (
+                    <Link
+                      key={item.view}
+                      href={`/register/demo/artifacts?${qs.toString()}`}
+                      className={`rounded-lg px-3 py-1.5 font-bold shadow-2xs transition ${item.cls}`}
+                    >
+                      {item.label} →
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
 

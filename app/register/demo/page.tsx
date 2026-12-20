@@ -106,6 +106,47 @@ export default function RegistrationDemoPage() {
               </p>
             </div>
           </div>
+
+          {/* Direct Demo Links to Sample Post-Registration Artifacts */}
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-4 text-xs">
+            <span className="mr-1 font-bold text-[#002040]">Preview sample float artifacts:</span>
+            <Link
+              href="/register/demo/artifacts?view=confirmation"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-[#0060f0] shadow-2xs transition hover:border-[#0060f0]/50 hover:bg-[#0060f0]/[0.04]"
+            >
+              Confirmation Email
+            </Link>
+            <Link
+              href="/register/demo/artifacts?view=parade-pass"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-[#6000f0] shadow-2xs transition hover:border-[#6000f0]/50 hover:bg-[#6000f0]/[0.04]"
+            >
+              Pass &amp; Parking Email
+            </Link>
+            <Link
+              href="/register/demo/artifacts?view=printable-pass"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-[#009040] shadow-2xs transition hover:border-[#009040]/50 hover:bg-[#009040]/[0.04]"
+            >
+              Printable Windshield Pass
+            </Link>
+            <Link
+              href="/register/demo/artifacts?view=app-guide"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-[#c2410c] shadow-2xs transition hover:border-[#f06000]/50 hover:bg-orange-50"
+            >
+              App &amp; Check-In Guide
+            </Link>
+            <Link
+              href="/register/demo/artifacts?view=night-cockpit"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-[#002040] shadow-2xs transition hover:border-[#002040]/40 hover:bg-slate-100"
+            >
+              Night-Mode Cockpit
+            </Link>
+            <Link
+              href="/register/demo/artifacts?view=sms-timeline"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-[#f01030] shadow-2xs transition hover:border-[#f01030]/40 hover:bg-rose-50"
+            >
+              SMS Alert Timeline
+            </Link>
+          </div>
         </div>
       </div>
 
