@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import {
   ASHBY_BARRICADE_COORDS,
   DIVISION_MAP,
   SA_PRIDE_ROUTE_COORDS,
+  TOTAL_ROUTE_METERS,
   VIRTUAL_TRIPWIRES,
   getRoutePointAndHeading,
   type CommandColor,
@@ -22,10 +23,29 @@ type Props = {
   onSendCommand: (ids: string[], color: CommandColor, modifier: CommandModifier) => void;
 };
 
+type SpacingAlert = {
+  id: string;
+  kind: "gap" | "tight";
+  gapFt: number;
+  leadFloat: DemoFloatEntry;
+  trailingFloat: DemoFloatEntry;
+  midCoord: [number, number];
+  leadCoord: [number, number];
+  trailingCoord: [number, number];
+};
+
+const GAP_THRESHOLD_FT = 180;
+const TIGHT_THRESHOLD_FT = 28;
+
 function feetToLivePixels(lengthFt: number, zoom: number): number {
   const meters = lengthFt * 0.3048;
   const metersPerPx = (156543.03392 * Math.cos((29.442 * Math.PI) / 180)) / Math.pow(2, zoom);
   return Math.max(36, Math.min(110, meters / metersPerPx));
+}
+
+function shortFloatName(name: string, maxLen = 19): string {
+  const clean = name.replace(/\s+/g, " ").trim();
+  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean;
 }
 
 export default function LiveParadeMap({
@@ -37,22 +57,43 @@ export default function LiveParadeMap({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<Map<string, mapboxgl.Marker>>(new Map());
+  const spacingMarkersRef = useRef<mapboxgl.Marker[]>([]);
   const tripwireMarkersRef = useRef<mapboxgl.Marker[]>([]);
 
   const [mapStyleMode, setMapStyleMode] = useState<"dark" | "streets" | "satellite">("dark");
   const [simPlaying, setSimPlaying] = useState(true);
   const [simSpeed, setSimSpeed] = useState<1 | 3>(1);
-  const [zoomLevel, setZoomLevel] = useState<number>(15.4);
-  const [progressMap, setProgressMap] = useState<Record<string, number>>(() =>
-    Object.fromEntries(floats.map((f) => [f.id, f.routeProgressPct]))
-  );
+  const [showNames, setShowNames] = useState(true);
+  const [showSpacing, setShowSpacing] = useState(true);
+  const [zoomLevel, setZoomLevel] = useState<number>(15.6);
+
+  // Seed initial route positions so there is immediately 1 visible Large Gap and 1 Tight Space to inspect!
+  const [progressMap, setProgressMap] = useState<Record<string, number>>(() => {
+    const init: Record<string, number> = {};
+    const sorted = floats.filter((f) => !f.archived);
+    let cursor = 92;
+    for (let i = 0; i < sorted.length; i++) {
+      init[sorted[i].id] = Math.max(4, cursor);
+      if (i === 2) {
+        cursor -= 1.25; // Tight space (~18 ft) right near the front
+      } else if (i === 5) {
+        cursor -= 8.8; // Large gap (~260 ft) right behind the held/help float!
+      } else {
+        cursor -= 3.2; // Healthy smooth spacing (~90 ft)
+      }
+    }
+    return init;
+  });
 
   const onSelectFloatRef = useRef(onSelectFloat);
   useEffect(() => {
     onSelectFloatRef.current = onSelectFloat;
   }, [onSelectFloat]);
 
-  const activeFloats = floats.filter((f) => !f.archived);
+  const activeFloats = useMemo(
+    () => floats.filter((f) => !f.archived),
+    [floats]
+  );
   const selectedFloat = activeFloats.find((f) => f.id === selectedFloatId) ?? null;
 
   // Simulated 1 Hz real-time PWA / Traccar / LoRa GPS movement along real N. Main Ave
@@ -64,11 +105,11 @@ export default function LiveParadeMap({
         for (const f of activeFloats) {
           const curr = prev[f.id] ?? f.routeProgressPct;
           if (f.commandColor === "red" || f.helpAlert) {
-            next[f.id] = curr; // Held or broken down -> stays stopped on pavement!
+            next[f.id] = curr;
           } else {
             const baseStep =
               f.commandModifier === "faster"
-                ? 0.42
+                ? 0.48
                 : f.commandModifier === "slower"
                   ? 0.14
                   : 0.26;
@@ -82,7 +123,48 @@ export default function LiveParadeMap({
     return () => clearInterval(timer);
   }, [simPlaying, simSpeed, activeFloats]);
 
+  // Real-time Gap & Tight-Space Auto-Detection between consecutive floats on N. Main Ave
+  const { spacingAlerts, avgPaceMph } = useMemo(() => {
+    const positioned = activeFloats
+      .map((f) => ({ f, prog: progressMap[f.id] ?? f.routeProgressPct }))
+      .sort((a, b) => b.prog - a.prog); // Front-most (highest progress %) first
+
+    const alerts: SpacingAlert[] = [];
+    for (let i = 0; i < positioned.length - 1; i++) {
+      const lead = positioned[i];
+      const trail = positioned[i + 1];
+      const distMeters = ((lead.prog - trail.prog) / 100) * TOTAL_ROUTE_METERS;
+      const bumperGapFt = Math.max(0, Math.round(distMeters * 3.28084 - lead.f.lengthFt));
+
+      if (bumperGapFt > GAP_THRESHOLD_FT || bumperGapFt < TIGHT_THRESHOLD_FT) {
+        const leadPt = getRoutePointAndHeading(lead.prog).coord;
+        const trailPt = getRoutePointAndHeading(trail.prog).coord;
+        const midPt = getRoutePointAndHeading((lead.prog + trail.prog) / 2).coord;
+        alerts.push({
+          id: `${lead.f.id}-${trail.f.id}`,
+          kind: bumperGapFt > GAP_THRESHOLD_FT ? "gap" : "tight",
+          gapFt: bumperGapFt,
+          leadFloat: lead.f,
+          trailingFloat: trail.f,
+          midCoord: midPt,
+          leadCoord: leadPt,
+          trailingCoord: trailPt,
+        });
+      }
+    }
+
+    const movingCount = activeFloats.filter((f) => f.commandColor !== "red" && !f.helpAlert).length;
+    const pace = activeFloats.length
+      ? ((movingCount / activeFloats.length) * 3.1).toFixed(1)
+      : "0.0";
+    return { spacingAlerts: alerts, avgPaceMph: pace };
+  }, [activeFloats, progressMap]);
+
+  const gapCount = spacingAlerts.filter((a) => a.kind === "gap").length;
+  const tightCount = spacingAlerts.filter((a) => a.kind === "tight").length;
+
   function addRouteLayers(map: mapboxgl.Map) {
+    // 1. High-Visibility Highlighted Parade Route Corridor
     if (!map.getSource("live-route")) {
       map.addSource("live-route", {
         type: "geojson",
@@ -92,30 +174,66 @@ export default function LiveParadeMap({
           geometry: { type: "LineString", coordinates: SA_PRIDE_ROUTE_COORDS },
         },
       });
+      // Outer Pride Violet/Sky Glow
       map.addLayer({
-        id: "live-route-glow",
+        id: "live-route-outer-glow",
         type: "line",
         source: "live-route",
         paint: {
-          "line-color": "#38bdf8",
-          "line-width": 14,
-          "line-opacity": 0.2,
+          "line-color": "#6000f0",
+          "line-width": 24,
+          "line-blur": 8,
+          "line-opacity": 0.4,
         },
         layout: { "line-cap": "round", "line-join": "round" },
       });
+      // Solid Bright Parade Corridor Roadway Highlight
+      map.addLayer({
+        id: "live-route-corridor",
+        type: "line",
+        source: "live-route",
+        paint: {
+          "line-color": "#0060f0",
+          "line-width": 12,
+          "line-opacity": 0.55,
+        },
+        layout: { "line-cap": "round", "line-join": "round" },
+      });
+      // Crisp Flowing Centerline
       map.addLayer({
         id: "live-route-core",
         type: "line",
         source: "live-route",
         paint: {
           "line-color": "#38bdf8",
-          "line-width": 4,
-          "line-dasharray": [2, 1.5],
-          "line-opacity": 0.9,
+          "line-width": 3.5,
+          "line-dasharray": [2.5, 1.8],
+          "line-opacity": 0.95,
         },
       });
     }
 
+    // 2. Live Gap & Tight-Space Highlight Segments Source
+    if (!map.getSource("spacing-segments")) {
+      map.addSource("spacing-segments", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      map.addLayer({
+        id: "spacing-segments-layer",
+        type: "line",
+        source: "spacing-segments",
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 8,
+          "line-opacity": 0.85,
+          "line-dasharray": [1.2, 1],
+        },
+        layout: { "line-cap": "round" },
+      });
+    }
+
+    // 3. Red SAPD Barricade on Ashby Pl
     if (!map.getSource("live-ashby-barricade")) {
       map.addSource("live-ashby-barricade", {
         type: "geojson",
@@ -146,9 +264,9 @@ export default function LiveParadeMap({
     const map = new mapboxgl.Map({
       container: mapContainerRef.current,
       style: buildMapStyle("dark", hasToken) as mapboxgl.StyleSpecification | string,
-      center: [-98.4937, 29.4424],
-      zoom: 15.4,
-      pitch: 20,
+      center: [-98.4937, 29.4426],
+      zoom: 15.6,
+      pitch: 18,
     });
 
     map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), "top-right");
@@ -161,13 +279,13 @@ export default function LiveParadeMap({
       setZoomLevel(map.getZoom());
     });
 
-    // Place Virtual Tripwire pills right on the real intersections
+    // Place Virtual Tripwire pills to the WEST of N. Main Ave so EAST side stays open for Float Names!
     for (const tw of VIRTUAL_TRIPWIRES) {
       const el = document.createElement("div");
       el.style.cssText =
-        "background:rgba(15,23,42,0.88);color:#7dd3fc;border:1px solid rgba(56,189,248,0.6);border-radius:999px;padding:2px 7px;font-size:9px;font-weight:800;white-space:nowrap;pointer-events:none;";
+        "background:rgba(15,23,42,0.88);color:#7dd3fc;border:1px solid rgba(56,189,248,0.55);border-radius:999px;padding:2px 7px;font-size:9px;font-weight:800;white-space:nowrap;pointer-events:none;";
       el.textContent = tw.label;
-      const m = new mapboxgl.Marker({ element: el, anchor: "left", offset: [18, 0] })
+      const m = new mapboxgl.Marker({ element: el, anchor: "right", offset: [-20, 0] })
         .setLngLat(tw.coord)
         .addTo(map);
       tripwireMarkersRef.current.push(m);
@@ -178,6 +296,8 @@ export default function LiveParadeMap({
     return () => {
       markersMap.forEach((m) => m.remove());
       markersMap.clear();
+      spacingMarkersRef.current.forEach((m) => m.remove());
+      spacingMarkersRef.current = [];
       tripwireMarkersRef.current.forEach((m) => m.remove());
       tripwireMarkersRef.current = [];
       map.remove();
@@ -197,7 +317,48 @@ export default function LiveParadeMap({
     map.setStyle(buildMapStyle(mapStyleMode, hasToken) as mapboxgl.StyleSpecification | string);
   }, [mapStyleMode]);
 
-  // Update real-time Monopoly vehicle markers on the live route
+  // Update Gap & Tight-Space Pavement Connectors + Floating Badges
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    spacingMarkersRef.current.forEach((m) => m.remove());
+    spacingMarkersRef.current = [];
+
+    const src = map.getSource("spacing-segments") as mapboxgl.GeoJSONSource | undefined;
+    if (src) {
+      src.setData({
+        type: "FeatureCollection",
+        features: showSpacing
+          ? spacingAlerts.map((a) => ({
+              type: "Feature" as const,
+              properties: { color: a.kind === "gap" ? "#f59e0b" : "#f43f5e" },
+              geometry: {
+                type: "LineString" as const,
+                coordinates: [a.trailingCoord, a.leadCoord],
+              },
+            }))
+          : [],
+      });
+    }
+
+    if (!showSpacing) return;
+
+    for (const a of spacingAlerts) {
+      const el = document.createElement("div");
+      el.style.cssText = `pointer-events:none;border-radius:999px;padding:2px 8px;font-size:9px;font-weight:900;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.5);border:1.5px solid #fff;background:${
+        a.kind === "gap" ? "#d97706" : "#e11d48"
+      };color:#fff;`;
+      el.textContent =
+        a.kind === "gap" ? `⚠️ GAP ${a.gapFt} ft` : `🔴 TIGHT ${a.gapFt} ft`;
+      const m = new mapboxgl.Marker({ element: el, anchor: "right", offset: [-16, 0] })
+        .setLngLat(a.midCoord)
+        .addTo(map);
+      spacingMarkersRef.current.push(m);
+    }
+  }, [spacingAlerts, showSpacing, mapStyleMode]);
+
+  // Update real-time Monopoly vehicle markers + Float Name Labels in-place (zero flicker)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -233,17 +394,6 @@ export default function LiveParadeMap({
             ? "#a855f7"
             : "#38bdf8";
 
-      const wrap = document.createElement("div");
-      wrap.style.cssText =
-        "display:flex;flex-direction:column;align-items:center;cursor:pointer;";
-      wrap.title = `${f.paradeNumber} • ${f.entryName} (${VEHICLE_LABELS[f.vehicleType]}) • GPS: ${f.gpsSource}`;
-
-      const pill = document.createElement("div");
-      pill.style.cssText = `display:flex;align-items:center;gap:4px;background:${
-        f.helpAlert ? "#be123c" : "rgba(2,6,23,0.92)"
-      };color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;border:1px solid ${statusRing};margin-bottom:2px;white-space:nowrap;`;
-      pill.innerHTML = `<span style="width:6px;height:6px;border-radius:999px;background:${gpsDotColor};display:inline-block;"></span>${f.paradeNumber}${f.helpAlert ? " HELP!" : ""}`;
-
       const spriteHolder = document.createElement("div");
       spriteHolder.style.transform = `rotate(${rotDeg}deg)`;
       spriteHolder.style.transformOrigin = "center center";
@@ -256,16 +406,30 @@ export default function LiveParadeMap({
         statusRing,
       });
 
+      // Float Name Callout Card positioned cleanly to the EAST of the route (using open map space!)
+      const nameTag = document.createElement("div");
+      nameTag.style.cssText = `position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px;background:${
+        f.helpAlert ? "#be123c" : isSelected ? "#0060f0" : "rgba(2,6,23,0.9)"
+      };color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;border:1px solid ${statusRing};white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.45);`;
+      const displayName = showNames
+        ? ` ${shortFloatName(f.entryName, zoomLevel >= 16.5 ? 26 : 17)}`
+        : "";
+      nameTag.innerHTML = `<span style="width:6px;height:6px;border-radius:999px;background:${gpsDotColor};display:inline-block;flex-shrink:0;"></span><span>${f.paradeNumber}${displayName}${f.helpAlert ? " 🚨" : ""}</span>`;
+
       const existing = markersRef.current.get(f.id);
       if (existing) {
         const el = existing.getElement();
         el.innerHTML = "";
-        el.appendChild(pill);
         el.appendChild(spriteHolder);
+        el.appendChild(nameTag);
         existing.setLngLat(coord);
       } else {
-        wrap.appendChild(pill);
+        const wrap = document.createElement("div");
+        wrap.style.cssText =
+          "position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;";
+        wrap.title = `${f.paradeNumber} • ${f.entryName} (${VEHICLE_LABELS[f.vehicleType]}) • GPS: ${f.gpsSource}`;
         wrap.appendChild(spriteHolder);
+        wrap.appendChild(nameTag);
         wrap.addEventListener("click", (ev) => {
           ev.stopPropagation();
           onSelectFloatRef.current(f.id);
@@ -276,7 +440,7 @@ export default function LiveParadeMap({
         markersRef.current.set(f.id, marker);
       }
     }
-  }, [activeFloats, progressMap, selectedFloatId, zoomLevel]);
+  }, [activeFloats, progressMap, selectedFloatId, zoomLevel, showNames]);
 
   function flyToFloat(entry: DemoFloatEntry) {
     onSelectFloat(entry.id);
@@ -286,15 +450,36 @@ export default function LiveParadeMap({
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+    <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
       {/* Real-Time Mapbox Live Route Panel */}
       <div className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
+        {/* Top Controls + Live Traffic Flow Health Strip */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 font-extrabold text-white">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-              Live Parade GPS Feed (PWA + Traccar + LoRa)
+              Live Route Flow
             </span>
+            <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
+              Avg {avgPaceMph} mph
+            </span>
+            <span
+              className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                gapCount > 0 ? "bg-amber-500/20 text-amber-300" : "bg-slate-800 text-slate-400"
+              }`}
+            >
+              Gaps (&gt;{GAP_THRESHOLD_FT}&apos;): {gapCount}
+            </span>
+            <span
+              className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                tightCount > 0 ? "bg-rose-500/25 text-rose-300" : "bg-slate-800 text-slate-400"
+              }`}
+            >
+              Tight (&lt;{TIGHT_THRESHOLD_FT}&apos;): {tightCount}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setSimPlaying((p) => !p)}
@@ -304,73 +489,88 @@ export default function LiveParadeMap({
                   : "bg-emerald-600 text-white hover:bg-emerald-500"
               }`}
             >
-              {simPlaying ? "⏸ Pause Sim" : "▶ Play Live GPS"}
+              {simPlaying ? "⏸ Pause" : "▶ Play GPS"}
             </button>
             <button
               type="button"
               onClick={() => setSimSpeed((s) => (s === 1 ? 3 : 1))}
               className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-bold text-sky-300"
             >
-              {simSpeed}x Speed
+              {simSpeed}x
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                mapRef.current?.flyTo({ center: [-98.4937, 29.4424], zoom: 15.4, pitch: 20 })
-              }
-              className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:text-white"
-            >
-              Fit Route
-            </button>
-          </div>
-
-          <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-[11px] font-bold">
-            {(
-              [
-                ["dark", "Night Ops"],
-                ["streets", "Street Detail"],
-                ["satellite", "Satellite"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setMapStyleMode(id)}
-                className={`rounded px-2 py-0.5 transition ${
-                  mapStyleMode === id
-                    ? "bg-sky-600 text-white"
-                    : "text-slate-300 hover:text-white"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+            <label className="flex cursor-pointer items-center gap-1 text-[11px] text-slate-300">
+              <input
+                type="checkbox"
+                checked={showNames}
+                onChange={(e) => setShowNames(e.target.checked)}
+                className="accent-sky-500"
+              />
+              Names
+            </label>
+            <label className="flex cursor-pointer items-center gap-1 text-[11px] text-slate-300">
+              <input
+                type="checkbox"
+                checked={showSpacing}
+                onChange={(e) => setShowSpacing(e.target.checked)}
+                className="accent-amber-500"
+              />
+              Gaps/Tight
+            </label>
+            <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-[11px] font-bold">
+              {(
+                [
+                  ["dark", "Night"],
+                  ["streets", "Streets"],
+                  ["satellite", "Satellite"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setMapStyleMode(id)}
+                  className={`rounded px-2 py-0.5 transition ${
+                    mapStyleMode === id
+                      ? "bg-sky-600 text-white"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div ref={mapContainerRef} className="h-[540px] w-full" />
+        <div ref={mapContainerRef} className="h-[620px] w-full" />
 
         {/* Live Telemetry Legend */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950 px-4 py-2 text-[11px] text-slate-300">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-bold text-white">GPS Source Dots:</span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" /> Traccar Native GPS
+              <span className="h-2 w-2 rounded-full bg-emerald-500" /> Traccar
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-sky-400" /> PWA Browser GPS
+              <span className="h-2 w-2 rounded-full bg-sky-400" /> PWA GPS
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-purple-400" /> Off-Grid LoRa Bridge
+              <span className="h-2 w-2 rounded-full bg-purple-400" /> LoRa
             </span>
+            <span className="text-amber-300">⚠️ Orange Dashed = Gap &gt;{GAP_THRESHOLD_FT} ft</span>
+            <span className="text-rose-300">🔴 Rose Dashed = Tight &lt;{TIGHT_THRESHOLD_FT} ft</span>
           </div>
-          <span className="text-[10px] text-slate-400">
-            Click any moving Monopoly vehicle to command HOLD / GO live!
-          </span>
+          <button
+            type="button"
+            onClick={() =>
+              mapRef.current?.flyTo({ center: [-98.4937, 29.4426], zoom: 15.6, pitch: 18 })
+            }
+            className="font-bold text-sky-400 hover:underline"
+          >
+            Reset Route View
+          </button>
         </div>
       </div>
 
-      {/* Right Rail: Selected Live Vehicle Command Card + Manage-by-Exception Rail */}
+      {/* Right Rail: Selected Live Vehicle + Auto-Detected Spacing & Exception Rail */}
       <aside className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs">
         {selectedFloat && (
           <div className="rounded-xl border border-sky-500/50 bg-slate-950 p-3.5">
@@ -382,7 +582,7 @@ export default function LiveParadeMap({
             </p>
             <p className="mt-0.5 text-[11px] text-slate-400">
               {VEHICLE_LABELS[selectedFloat.vehicleType]} • {selectedFloat.lengthFt} ft • GPS:{" "}
-              <strong className="text-emerald-400">{selectedFloat.gpsSource}</strong> ({selectedFloat.gpsAgeSec}s ago)
+              <strong className="text-emerald-400">{selectedFloat.gpsSource}</strong> ({selectedFloat.gpsAgeSec}s)
             </p>
             <div className="mt-2.5 grid grid-cols-4 gap-1">
               <button
@@ -417,37 +617,98 @@ export default function LiveParadeMap({
           </div>
         )}
 
-        <p className="font-extrabold uppercase tracking-wider text-rose-400">
-          Manage-by-Exception Rail
-        </p>
-        <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">
-          {activeFloats
-            .filter((f) => f.helpAlert || f.commandColor === "red" || !f.acked || !f.checkedIn)
-            .map((f) => (
-              <div
-                key={f.id}
-                onClick={() => flyToFloat(f)}
-                className="cursor-pointer rounded-lg border border-slate-700 bg-slate-950 p-3 transition hover:border-sky-400"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-extrabold text-white">
-                    {f.paradeNumber} • {f.entryName}
-                  </span>
-                  <span className="shrink-0 rounded bg-rose-600/25 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
-                    {f.helpAlert
-                      ? "NEED HELP"
-                      : f.commandColor === "red"
-                        ? "HELD"
-                        : !f.checkedIn
-                          ? "UNCHECKED"
-                          : "UNACKED"}
-                  </span>
+        {/* Auto-Detected Traffic Spacing Alerts (Gaps & Tight Spaces) */}
+        <div className="space-y-2">
+          <p className="font-extrabold uppercase tracking-wider text-amber-400">
+            Auto-Detected Traffic Spacing ({spacingAlerts.length})
+          </p>
+          {spacingAlerts.length === 0 ? (
+            <p className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 p-2.5 text-[11px] text-emerald-300">
+              ✓ Smooth flow across N. Main Ave — no gaps or tight bunching detected!
+            </p>
+          ) : (
+            <div className="max-h-[210px] space-y-2 overflow-y-auto pr-1">
+              {spacingAlerts.map((a) => (
+                <div
+                  key={a.id}
+                  onClick={() =>
+                    mapRef.current?.flyTo({ center: a.midCoord, zoom: 17.6, duration: 550 })
+                  }
+                  className={`cursor-pointer rounded-lg border p-2.5 transition ${
+                    a.kind === "gap"
+                      ? "border-amber-500/50 bg-amber-950/30 hover:border-amber-400"
+                      : "border-rose-500/50 bg-rose-950/35 hover:border-rose-400"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-white">
+                      {a.kind === "gap" ? `⚠️ GAP: ${a.gapFt} ft` : `🔴 TIGHT: ${a.gapFt} ft`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSendCommand(
+                          [a.trailingFloat.id],
+                          a.kind === "gap" ? "green" : "yellow",
+                          a.kind === "gap" ? "faster" : "slower"
+                        );
+                      }}
+                      className={`rounded px-2 py-0.5 text-[10px] font-black ${
+                        a.kind === "gap"
+                          ? "bg-sky-600 text-white hover:bg-sky-500"
+                          : "bg-amber-400 text-slate-950 hover:bg-amber-300"
+                      }`}
+                    >
+                      {a.kind === "gap"
+                        ? `Speed Up ${a.trailingFloat.paradeNumber}`
+                        : `Slow ${a.trailingFloat.paradeNumber}`}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[10px] text-slate-300">
+                    Between <strong>{a.leadFloat.paradeNumber}</strong> &amp;{" "}
+                    <strong>{a.trailingFloat.paradeNumber}</strong> ({shortFloatName(a.trailingFloat.entryName, 22)})
+                  </p>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400">
-                  {f.helpMessage || `Helper: ${f.commsName} • Tap to zoom & command`}
-                </p>
-              </div>
-            ))}
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Fleet Exception Alerts */}
+        <div className="space-y-2 border-t border-slate-800 pt-3">
+          <p className="font-extrabold uppercase tracking-wider text-rose-400">
+            Active Fleet Exceptions
+          </p>
+          <div className="max-h-[210px] space-y-2 overflow-y-auto pr-1">
+            {activeFloats
+              .filter((f) => f.helpAlert || f.commandColor === "red" || !f.acked || !f.checkedIn)
+              .map((f) => (
+                <div
+                  key={f.id}
+                  onClick={() => flyToFloat(f)}
+                  className="cursor-pointer rounded-lg border border-slate-700 bg-slate-950 p-2.5 transition hover:border-sky-400"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-white">
+                      {f.paradeNumber} • {shortFloatName(f.entryName, 18)}
+                    </span>
+                    <span className="shrink-0 rounded bg-rose-600/25 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
+                      {f.helpAlert
+                        ? "HELP"
+                        : f.commandColor === "red"
+                          ? "HELD"
+                          : !f.checkedIn
+                            ? "UNCHECKED"
+                            : "UNACKED"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-400">
+                    {f.helpMessage || `Helper: ${f.commsName} • Tap to locate`}
+                  </p>
+                </div>
+              ))}
+          </div>
         </div>
       </aside>
     </div>

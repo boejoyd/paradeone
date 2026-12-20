@@ -98,13 +98,47 @@ export default function ArtifactsDemoClient({
   const safeInitial = (VALID_TABS.has(initialView) ? initialView : "confirmation") as ArtifactTabId;
   const [activeTab, setActiveTab] = useState<ArtifactTabId>(safeInitial);
 
-  // Interactive PWA Phone Preview state (Check-In Mode vs Parade Night-Mode vs Route Map)
-  const [phoneMode, setPhoneMode] = useState<"checkin" | "order" | "map">("checkin");
+  // Interactive PWA Phone Preview state (Check-In Mode vs Parade Night-Mode vs Route Map vs Broadcast Log)
+  const [phoneMode, setPhoneMode] = useState<"checkin" | "order" | "map" | "log">("checkin");
   const [checkInState, setCheckInState] = useState<"enroute" | "inside" | "checkedin">("enroute");
   const [orderMode, setOrderMode] = useState<OrderMode>("GO");
   const [outOfOrder, setOutOfOrder] = useState(false);
   const [acked, setAcked] = useState(false);
   const [lastQuickReply, setLastQuickReply] = useState<string | null>(null);
+  const [pushBanner, setPushBanner] = useState<string | null>(null);
+  const [pwaBroadcasts, setPwaBroadcasts] = useState<
+    { id: string; time: string; from: string; text: string; unread?: boolean }[]
+  >([
+    {
+      id: "m3",
+      time: "8:30 PM",
+      from: "NOC Speakerphone",
+      text: "HOLD ALL FLOATS: 8:30 PM High Heel Race starting on N. Main Ave. Await green signal at 9:00 PM.",
+      unread: true,
+    },
+    {
+      id: "m2",
+      time: "8:15 PM",
+      from: "NOC Speakerphone",
+      text: "T-45 Roll-Call: Verify fire extinguisher, night lights ON & helper holding phone.",
+    },
+    {
+      id: "m1",
+      time: "6:00 PM",
+      from: "Div B Staging",
+      text: "Gate B at Belknap & W. Dewey is OPEN. Remember: avoid Ashby Pl barricades.",
+    },
+  ]);
+
+  function simulateSpeakerphonePush() {
+    const msg = "Heads up Div B — 3 minutes to step-off! Start engines and keep a 30 ft gap behind #B-13.";
+    setPushBanner(msg);
+    setPwaBroadcasts((prev) => [
+      { id: `m-${Date.now()}`, time: "Just now", from: "NOC Speakerphone", text: msg, unread: true },
+      ...prev,
+    ]);
+    setTimeout(() => setPushBanner(null), 5000);
+  }
 
   const parsedHeight = Number.parseFloat(heightFt);
   const needsHeightSpotter = Number.isFinite(parsedHeight) && parsedHeight > 13.5;
@@ -545,48 +579,6 @@ export default function ArtifactsDemoClient({
             </div>
           </div>
 
-          {/* NEW Email #2: Officially Approved Email Preview */}
-          <div className="border-t-2 border-dashed border-slate-200 bg-emerald-50/40 px-6 py-6 sm:px-8">
-            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
-              <div className="border-b border-emerald-100 bg-emerald-50 px-5 py-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-extrabold uppercase tracking-wider text-emerald-800">
-                    Email #2 • &ldquo;Approved&rdquo; Email (Sent When Organizer Clicks Approve in NOC)
-                  </span>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                    Unlocks QR Packet Link
-                  </span>
-                </div>
-                <p className="mt-1.5 text-slate-600">
-                  <strong className="text-[#002040]">Subject:</strong> You&apos;re Officially Approved!
-                  Access Your Registration Packet &amp; QR Codes ({referenceId})
-                </p>
-              </div>
-              <div className="space-y-3 p-5 text-xs leading-relaxed text-slate-700">
-                <p className="text-sm font-extrabold text-[#002040]">
-                  Great news, {primaryName} — {entryName} is officially approved for the 2027 San
-                  Antonio Pride Night Parade!
-                </p>
-                <p>
-                  Your application, safety attestations, and fee status have been verified by Parade
-                  Operations. Use the private link below to view your registration packet, download
-                  your helper QR codes, and update your Day-Of Float Comms Lead anytime:
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("printable-pass")}
-                    className="rounded-lg bg-[#009040] px-4 py-2 font-bold text-white hover:bg-[#007a36]"
-                  >
-                    View My 2-Page Pass &amp; QR Codes →
-                  </button>
-                  <code className="text-[11px] font-semibold text-[#0060f0]">
-                    https://www.paradeone.com/participant/{demoToken}
-                  </code>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
       )}
 
@@ -864,48 +856,6 @@ export default function ArtifactsDemoClient({
             </div>
           </div>
 
-          {/* NEW Email #2: Officially Approved Email Preview */}
-          <div className="border-t-2 border-dashed border-slate-200 bg-emerald-50/40 px-6 py-6 sm:px-8">
-            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
-              <div className="border-b border-emerald-100 bg-emerald-50 px-5 py-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-extrabold uppercase tracking-wider text-emerald-800">
-                    Email #2 • &ldquo;Approved&rdquo; Email (Sent When Organizer Clicks Approve in NOC)
-                  </span>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                    Unlocks QR Packet Link
-                  </span>
-                </div>
-                <p className="mt-1.5 text-slate-600">
-                  <strong className="text-[#002040]">Subject:</strong> You&apos;re Officially Approved!
-                  Access Your Registration Packet &amp; QR Codes ({referenceId})
-                </p>
-              </div>
-              <div className="space-y-3 p-5 text-xs leading-relaxed text-slate-700">
-                <p className="text-sm font-extrabold text-[#002040]">
-                  Great news, {primaryName} — {entryName} is officially approved for the 2027 San
-                  Antonio Pride Night Parade!
-                </p>
-                <p>
-                  Your application, safety attestations, and fee status have been verified by Parade
-                  Operations. Use the private link below to view your registration packet, download
-                  your helper QR codes, and update your Day-Of Float Comms Lead anytime:
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("printable-pass")}
-                    className="rounded-lg bg-[#009040] px-4 py-2 font-bold text-white hover:bg-[#007a36]"
-                  >
-                    View My 2-Page Pass &amp; QR Codes →
-                  </button>
-                  <code className="text-[11px] font-semibold text-[#0060f0]">
-                    https://www.paradeone.com/participant/{demoToken}
-                  </code>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
       )}
 
@@ -966,6 +916,27 @@ export default function ArtifactsDemoClient({
                   }`}
                 >
                   3. Live Route Map
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhoneMode("log");
+                    setPwaBroadcasts((prev) => prev.map((m) => ({ ...m, unread: false })));
+                  }}
+                  className={`rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                    phoneMode === "log"
+                      ? "bg-[#f06000] text-white shadow-xs"
+                      : "border border-slate-300 bg-white text-[#002040] hover:bg-slate-50"
+                  }`}
+                >
+                  4. Broadcast Log ({pwaBroadcasts.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={simulateSpeakerphonePush}
+                  className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-500"
+                >
+                  📣 Test Speakerphone Push
                 </button>
               </div>
 
@@ -1108,6 +1079,20 @@ export default function ArtifactsDemoClient({
                     : "GPS Live"}
                 </span>
               </div>
+
+              {/* Live Incoming Speakerphone Push Banner */}
+              {pushBanner && (
+                <div
+                  onClick={() => {
+                    setPhoneMode("log");
+                    setPushBanner(null);
+                  }}
+                  className="mb-2 cursor-pointer rounded-xl border border-sky-400 bg-sky-950/95 p-2.5 text-[10px] text-white shadow-lg"
+                >
+                  <p className="font-black text-sky-300">📣 PARADEONE PUSH NOTIFICATION</p>
+                  <p className="mt-0.5 leading-snug">{pushBanner}</p>
+                </div>
+              )}
 
               {/* Flashing Hold Overlay if on Map tab */}
               {phoneMode === "map" && orderMode === "HOLD" && (
@@ -1259,6 +1244,31 @@ export default function ArtifactsDemoClient({
                     </div>
                   )}
                 </div>
+              ) : phoneMode === "log" ? (
+                <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-amber-300">📣 Broadcast Log</span>
+                    <span className="text-[10px] text-slate-400">NOC Announcements</span>
+                  </div>
+                  <div className="max-h-[250px] space-y-2 overflow-y-auto pr-1">
+                    {pwaBroadcasts.map((m) => (
+                      <div
+                        key={m.id}
+                        className={`rounded-lg border p-2 text-[10px] ${
+                          m.unread
+                            ? "border-sky-500/70 bg-sky-950/50"
+                            : "border-slate-800 bg-black/70"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[9px] text-slate-400">
+                          <span className="font-bold text-sky-300">{m.from}</span>
+                          <span>{m.time}</span>
+                        </div>
+                        <p className="mt-1 leading-snug text-slate-100">{m.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               ) : phoneMode === "map" ? (
                 <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
                   <div className="flex items-center justify-between">
@@ -1353,8 +1363,8 @@ export default function ArtifactsDemoClient({
                 </>
               )}
 
-              {/* Bottom 3-Tab App Bar + Help */}
-              <div className="mt-3 grid grid-cols-4 gap-1 border-t border-slate-800 pt-2.5">
+              {/* Bottom 4-Tab App Bar + Help */}
+              <div className="mt-3 grid grid-cols-5 gap-1 border-t border-slate-800 pt-2.5">
                 <button
                   type="button"
                   onClick={() => setPhoneMode("checkin")}
@@ -1391,6 +1401,20 @@ export default function ArtifactsDemoClient({
                 <button
                   type="button"
                   onClick={() => {
+                    setPhoneMode("log");
+                    setPwaBroadcasts((prev) => prev.map((m) => ({ ...m, unread: false })));
+                  }}
+                  className={`rounded-lg py-2 text-[9px] font-bold ${
+                    phoneMode === "log"
+                      ? "bg-[#f06000] text-white"
+                      : "bg-slate-900 text-slate-300 hover:bg-slate-800"
+                  }`}
+                >
+                  Log{pwaBroadcasts.some((m) => m.unread) ? "•" : ""}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setPhoneMode("order");
                     setLastQuickReply("NEED HELP (GPS Pin Dropped)");
                   }}
@@ -1402,48 +1426,6 @@ export default function ArtifactsDemoClient({
             </div>
           </div>
 
-          {/* NEW Email #2: Officially Approved Email Preview */}
-          <div className="border-t-2 border-dashed border-slate-200 bg-emerald-50/40 px-6 py-6 sm:px-8">
-            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
-              <div className="border-b border-emerald-100 bg-emerald-50 px-5 py-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-extrabold uppercase tracking-wider text-emerald-800">
-                    Email #2 • &ldquo;Approved&rdquo; Email (Sent When Organizer Clicks Approve in NOC)
-                  </span>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                    Unlocks QR Packet Link
-                  </span>
-                </div>
-                <p className="mt-1.5 text-slate-600">
-                  <strong className="text-[#002040]">Subject:</strong> You&apos;re Officially Approved!
-                  Access Your Registration Packet &amp; QR Codes ({referenceId})
-                </p>
-              </div>
-              <div className="space-y-3 p-5 text-xs leading-relaxed text-slate-700">
-                <p className="text-sm font-extrabold text-[#002040]">
-                  Great news, {primaryName} — {entryName} is officially approved for the 2027 San
-                  Antonio Pride Night Parade!
-                </p>
-                <p>
-                  Your application, safety attestations, and fee status have been verified by Parade
-                  Operations. Use the private link below to view your registration packet, download
-                  your helper QR codes, and update your Day-Of Float Comms Lead anytime:
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("printable-pass")}
-                    className="rounded-lg bg-[#009040] px-4 py-2 font-bold text-white hover:bg-[#007a36]"
-                  >
-                    View My 2-Page Pass &amp; QR Codes →
-                  </button>
-                  <code className="text-[11px] font-semibold text-[#0060f0]">
-                    https://www.paradeone.com/participant/{demoToken}
-                  </code>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
       )}
 
@@ -1523,48 +1505,6 @@ export default function ArtifactsDemoClient({
             </div>
           </div>
 
-          {/* NEW Email #2: Officially Approved Email Preview */}
-          <div className="border-t-2 border-dashed border-slate-200 bg-emerald-50/40 px-6 py-6 sm:px-8">
-            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
-              <div className="border-b border-emerald-100 bg-emerald-50 px-5 py-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-extrabold uppercase tracking-wider text-emerald-800">
-                    Email #2 • &ldquo;Approved&rdquo; Email (Sent When Organizer Clicks Approve in NOC)
-                  </span>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                    Unlocks QR Packet Link
-                  </span>
-                </div>
-                <p className="mt-1.5 text-slate-600">
-                  <strong className="text-[#002040]">Subject:</strong> You&apos;re Officially Approved!
-                  Access Your Registration Packet &amp; QR Codes ({referenceId})
-                </p>
-              </div>
-              <div className="space-y-3 p-5 text-xs leading-relaxed text-slate-700">
-                <p className="text-sm font-extrabold text-[#002040]">
-                  Great news, {primaryName} — {entryName} is officially approved for the 2027 San
-                  Antonio Pride Night Parade!
-                </p>
-                <p>
-                  Your application, safety attestations, and fee status have been verified by Parade
-                  Operations. Use the private link below to view your registration packet, download
-                  your helper QR codes, and update your Day-Of Float Comms Lead anytime:
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("printable-pass")}
-                    className="rounded-lg bg-[#009040] px-4 py-2 font-bold text-white hover:bg-[#007a36]"
-                  >
-                    View My 2-Page Pass &amp; QR Codes →
-                  </button>
-                  <code className="text-[11px] font-semibold text-[#0060f0]">
-                    https://www.paradeone.com/participant/{demoToken}
-                  </code>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
       )}
     </div>

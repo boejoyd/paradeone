@@ -76,17 +76,30 @@ export default function NocDemoClient({
   const [manualLen, setManualLen] = useState("34");
   const [csvText, setCsvText] = useState("");
 
-  // Comms Broadcast state
+  // Comms Speakerphone Broadcast state
   const [broadcastTarget, setBroadcastTarget] = useState<string>("ALL");
+  const [broadcastDraft, setBroadcastDraft] = useState<string>("");
+  const [broadcastIncludeSms, setBroadcastIncludeSms] = useState<boolean>(false);
   const [broadcastLog, setBroadcastLog] = useState<
-    { id: string; time: string; target: string; text: string; channel: string }[]
+    { id: string; time: string; target: string; text: string; pwaPush: boolean; smsSent: boolean; recipients: string }[]
   >([
+    {
+      id: "b-2",
+      time: "8:30 PM",
+      target: "All Active Floats",
+      text: "HOLD ALL FLOATS: 8:30 PM High Heel Race is starting on N. Main Ave. Stay parked until your screen turns GREEN at 9:00 PM.",
+      pwaPush: true,
+      smsSent: true,
+      recipients: "24 PWA Push + 18 Opted-In SMS",
+    },
     {
       id: "b-1",
       time: "8:15 PM",
       target: "All Active Floats",
-      text: "T-45 Automated Roll-Call: Confirm extinguisher tagged, night lights ON & helper holding phone.",
-      channel: "PWA Push (124) + SMS Fallback (8)",
+      text: "T-45 Automated Roll-Call: Confirm extinguisher tagged, night lights ON & non-driving helper holding phone.",
+      pwaPush: true,
+      smsSent: false,
+      recipients: "24 PWA Push (Broadcast Log)",
     },
   ]);
 
@@ -423,24 +436,51 @@ export default function NocDemoClient({
     showToast(`Copied Read-Only Board/SAPD Review Link: ${shareUrl}`);
   }
 
-  function sendPresetBroadcast(title: string, text: string) {
+  function getBroadcastRecipients() {
+    const targeted = activeFloats.filter((f) => {
+      if (broadcastTarget === "ALL") return true;
+      if (broadcastTarget === "UNCHECKED") return !f.checkedIn;
+      if (broadcastTarget === "HELD") return f.commandColor === "red";
+      return f.division === broadcastTarget;
+    });
+    const smsEligible = targeted.filter((f) => f.smsOptIn).length;
+    return { total: targeted.length, smsEligible };
+  }
+
+  function handleSendSpeakerphoneBroadcast(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = broadcastDraft.trim();
+    if (!clean) return;
+    const { total, smsEligible } = getBroadcastRecipients();
     const targetLabel =
       broadcastTarget === "ALL"
         ? "All Active Floats"
         : broadcastTarget === "UNCHECKED"
           ? "Unchecked-In Floats Only"
-          : `Division ${broadcastTarget}`;
+          : broadcastTarget === "HELD"
+            ? "Held Floats Only"
+            : `Division ${broadcastTarget}`;
+    const timeStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     setBroadcastLog((prev) => [
       {
         id: `b-${Date.now()}`,
-        time: "Just now",
+        time: timeStr,
         target: targetLabel,
-        text,
-        channel: "PWA Push + Twilio SMS Fallback",
+        text: clean,
+        pwaPush: true,
+        smsSent: broadcastIncludeSms,
+        recipients: broadcastIncludeSms
+          ? `${total} PWA Push + ${smsEligible} Opted-In SMS`
+          : `${total} PWA Push (Broadcast Log)`,
       },
       ...prev,
     ]);
-    showToast(`Broadcast "${title}" sent to ${targetLabel}.`);
+    setBroadcastDraft("");
+    showToast(
+      broadcastIncludeSms
+        ? `📣 Speakerphone sent to ${targetLabel}: ${total} PWA Push + ${smsEligible} Twilio SMS!`
+        : `📣 Speakerphone pushed to ${targetLabel} (${total} PWA Push Notifications + Broadcast Log).`
+    );
   }
 
   // Filtered rows for tables
@@ -1779,21 +1819,29 @@ export default function NocDemoClient({
               />
             )}
 
-            {/* LIVE TAB 3: COMMS & BROADCASTS */}
+            {/* LIVE TAB 3: SPEAKERPHONE COMMS & LIVE BROADCAST LOG */}
             {liveTab === "comms" && (
-              <div className="grid gap-5 lg:grid-cols-2">
-                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-extrabold text-white">
-                      1-Click Parade Night Broadcasts
-                    </h2>
+              <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
+                {/* Left: Live Speakerphone Composer */}
+                <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-extrabold text-white">
+                        📣 NOC Speakerphone Broadcast System
+                      </h2>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        Sends an instant <strong>PWA Push Notification</strong> + updates every
+                        targeted float&apos;s <strong>Broadcast Log</strong> tab by default ($0).
+                      </p>
+                    </div>
                     <select
                       value={broadcastTarget}
                       onChange={(e) => setBroadcastTarget(e.target.value)}
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-white"
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-bold text-white"
                     >
                       <option value="ALL">Target: All Active Floats</option>
                       <option value="UNCHECKED">Unchecked-In Only</option>
+                      <option value="HELD">Held Floats Only</option>
                       {DIVISIONS.map((d) => (
                         <option key={d.id} value={d.id}>
                           Division {d.id} Only
@@ -1801,38 +1849,120 @@ export default function NocDemoClient({
                       ))}
                     </select>
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {[
-                      ["8:15 PM T-45 Roll-Call", "T-45 Roll-Call: Verify fire extinguisher, night lights ON & helper holding phone."],
-                      ["8:30 PM High Heel Race Hold", "HOLD ALL FLOATS: 8:30 PM High Heel Race starting on N. Main Ave. Await green at 9:00 PM."],
-                      ["9:00 PM Parade Step-Off", "PARADE STEP-OFF! Proceed behind your lead neighbor at steady walking pace (~30 ft gap)."],
-                      ["Euclid Keep Rolling", "Approaching Euclid & McCullough disband: keep rolling through turn lane — do NOT stop."],
-                    ].map(([title, body]) => (
+
+                  <form onSubmit={handleSendSpeakerphoneBroadcast} className="space-y-3">
+                    <textarea
+                      rows={3}
+                      value={broadcastDraft}
+                      onChange={(e) => setBroadcastDraft(e.target.value)}
+                      placeholder="Type a live announcement for the parade fleet (e.g., 'Heads up Div B — 5 minutes to step-off! Check lights and keep 30 ft spacing.')..."
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                    />
+
+                    {/* Default PWA Push + Optional Twilio SMS Checkbox */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-3">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2 font-bold text-emerald-400">
+                          <span>🔔 PWA Push + Broadcast Log</span>
+                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px]">
+                            Default ON ({getBroadcastRecipients().total} devices)
+                          </span>
+                        </div>
+                        <label className="flex cursor-pointer items-center gap-2 font-semibold text-slate-200">
+                          <input
+                            type="checkbox"
+                            checked={broadcastIncludeSms}
+                            onChange={(e) => setBroadcastIncludeSms(e.target.checked)}
+                            className="h-4 w-4 rounded accent-amber-500"
+                          />
+                          <span>
+                            Also send via <strong>Twilio SMS</strong>{" "}
+                            <span className="text-slate-400">
+                              (+{getBroadcastRecipients().smsEligible} opted-in phones • for urgent alerts)
+                            </span>
+                          </span>
+                        </label>
+                      </div>
+
                       <button
-                        key={title}
-                        type="button"
-                        onClick={() => sendPresetBroadcast(title, body)}
-                        className="rounded-xl border border-slate-700 bg-slate-950 p-3 text-left transition hover:border-sky-500"
+                        type="submit"
+                        disabled={!broadcastDraft.trim()}
+                        className="rounded-xl bg-[#009040] px-5 py-2.5 text-xs font-black text-white shadow-xs transition hover:bg-[#007a36] disabled:opacity-40"
                       >
-                        <p className="font-bold text-sky-300">{title}</p>
-                        <p className="mt-1 text-[11px] text-slate-400">{body}</p>
+                        📣 Broadcast Now
                       </button>
-                    ))}
+                    </div>
+                  </form>
+
+                  {/* Quick-Fill Preset Chips */}
+                  <div className="space-y-2 border-t border-slate-800 pt-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Quick-Fill Presets (Click to load into speakerphone):
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {[
+                        [
+                          "8:15 PM T-45 Roll-Call",
+                          "T-45 Roll-Call: Verify fire extinguisher, night lights ON & helper holding phone.",
+                        ],
+                        [
+                          "8:30 PM High Heel Race Hold",
+                          "HOLD ALL FLOATS: 8:30 PM High Heel Race starting on N. Main Ave. Await green at 9:00 PM.",
+                        ],
+                        [
+                          "9:00 PM Parade Step-Off",
+                          "PARADE STEP-OFF! Proceed behind your lead neighbor at steady walking pace (~30 ft gap).",
+                        ],
+                        [
+                          "Euclid Keep Rolling",
+                          "Approaching Euclid & McCullough disband: keep rolling through turn lane — do NOT stop.",
+                        ],
+                      ].map(([title, body]) => (
+                        <button
+                          key={title}
+                          type="button"
+                          onClick={() => setBroadcastDraft(body)}
+                          className="rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-left transition hover:border-sky-500"
+                        >
+                          <p className="font-bold text-sky-300">{title}</p>
+                          <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-400">{body}</p>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
+                {/* Right: Live Broadcast Log */}
                 <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-5 text-xs">
-                  <h2 className="text-sm font-extrabold text-white">
-                    Live Dispatch &amp; Incoming Quick-Replies
-                  </h2>
-                  <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-extrabold text-white">
+                      Live Fleet Broadcast Log ({broadcastLog.length})
+                    </h2>
+                    <span className="text-[10px] font-semibold text-sky-300">
+                      Mirrored to every float&apos;s PWA Log tab
+                    </span>
+                  </div>
+                  <div className="max-h-[430px] space-y-2.5 overflow-y-auto pr-1">
                     {broadcastLog.map((b) => (
-                      <div key={b.id} className="rounded-lg border border-slate-800 bg-slate-950 p-3">
-                        <div className="flex justify-between text-[10px] text-slate-400">
-                          <span className="font-bold text-emerald-400">{b.target}</span>
-                          <span>{b.time} • {b.channel}</span>
+                      <div key={b.id} className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                          <span className="font-extrabold text-emerald-400">📣 {b.target}</span>
+                          <span className="font-mono text-slate-400">{b.time}</span>
                         </div>
-                        <p className="mt-1 text-slate-200">{b.text}</p>
+                        <p className="mt-1.5 leading-relaxed text-slate-100">{b.text}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+                          {b.pwaPush && (
+                            <span className="rounded bg-sky-500/20 px-2 py-0.5 font-bold text-sky-300">
+                              🔔 PWA Push ✓
+                            </span>
+                          )}
+                          {b.smsSent && (
+                            <span className="rounded bg-amber-500/20 px-2 py-0.5 font-bold text-amber-300">
+                              💬 Twilio SMS ✓
+                            </span>
+                          )}
+                          <span className="text-slate-500">{b.recipients}</span>
+                        </div>
                       </div>
                     ))}
                   </div>
